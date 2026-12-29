@@ -162,6 +162,10 @@ function parse(text, { name = '', contacts = [], routines = [] } = {}) {
     return { intent: 'music.play', query: q, kind };
   }
 
+  // Send Berry away
+  if (/^(go away|get lost|take (a|your) (break|rest)|go (and )?(rest|take a break|get some rest)|you can (go|rest)( now)?|leave me alone|bye|goodbye|see you)\b/.test(p)) return { intent: 'chat.leave' };
+  if (/^(you can |you should |you may |just |now )*(leave|hide|disappear|vanish|shoo|scram|buzz off|run along|go hide|go home|go to your room|hide yourself|(walk|step|go|get|run|move|clear) (off|out|away)|get out of here)( (from |off |of )?(the|my|this) (screen|desktop|way|sight|face))?( (for now|now|for a while|for a bit|until i call( you)?( back)?))?$/.test(p) || /^i (dont|do not) need you\b/.test(p)) return { intent: 'chat.leave' };
+
   // Close an app
   if (p !== 'shut down' && (m = t.match(/^(?:close|quit|exit|kill|shut(?: down)?|end)\b\s*(.*)$/i)) && !/^(?:(?:the|my|this) )?(?:pc|computer|laptop|system|windows|down)?$/i.test(m[1] || 'app')) {
     const target = (m[1] || '').replace(/[,\s]+(?:if|when|in case)\s+(?:it|its|it's|it is|they|they're|they are|that|that's)\b.*$/i, '').replace(/^(?:down|out of|out)\s+/i, '').replace(/^(?:the|my)\s+/i, '')
@@ -193,7 +197,6 @@ function parse(text, { name = '', contacts = [], routines = [] } = {}) {
   if (!local && /^(who|whos|whom|whose|what|whats|when|whens|where|wheres|why|how|hows|which|is|are|was|were|does|did|will|has|do (?:i|we|they|people)) \S+/.test(p)) return { intent: 'question', query: t };
 
   // Small talk and reactions
-  if (/^(go away|get lost|take (a|your) (break|rest)|go (and )?(rest|take a break|get some rest)|you can (go|rest)( now)?|leave( me alone)?|bye|goodbye|see you)\b/.test(p)) return { intent: 'chat.leave' };
   if (/\b(youre|you are) fired\b/.test(p)) return { intent: 'react', key: 'fired', mood: 'shocked' };
   if (/\b(you suck|hate you|shame on you)\b|\b(youre|you are|you) (so |such an? |an? |really )*(stupid|idiot|useless|dumb|ugly|annoying|fat|lazy|trash|slow)\b/.test(p)) return { intent: 'react', key: 'insulted', mood: 'annoyed' };
   if (/\bdeadlines?\b|\b(a lot of|lots of|so much|so many|too much|too many|tons of|loads of) (work|tasks|things|stuff|projects|meetings)\b/.test(p)) return { intent: 'react', key: 'workload', mood: 'shocked' };

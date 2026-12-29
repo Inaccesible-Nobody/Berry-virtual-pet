@@ -1,13 +1,13 @@
+import { sentences } from './sentences.mjs';
 // Speaks a reply sentence by sentence, so the first words come quickly, and moves the beak to the sound.
 export function createVoice({ api, cfg, onAmp, onTalk }) {
   let ctx, turn = 0, source = null, wake = null;
-  const sentences = (t) => (t.match(/[^.!?]+(?:[.!?]+["')]*|$)\s*/g) || [t]).reduce((a, s) => { a.length && a[a.length - 1].length < 14 ? (a[a.length - 1] += s) : a.push(s); return a; }, []).map((s) => s.trim()).filter((s) => /[\p{L}\p{N}]/u.test(s));
-  function windowsVoice(text) {
+  function windowsVoice(text, begin) {
     return new Promise((resolve) => {
       const all = speechSynthesis.getVoices().filter((v) => v.lang.startsWith('en')), u = new SpeechSynthesisUtterance(text);
       u.voice = all.find((v) => 'windows:' + v.name === cfg().voice) || all[0] || null; u.rate = 1.05 * cfg().voiceSpeed; u.pitch = cfg().voicePitch;
       const end = () => { clearTimeout(guard); onTalk(false); wake = null; resolve(); }, guard = setTimeout(end, 3000 + text.length * 120);
-      wake = end; onAmp(null); u.onstart = () => onTalk(true); u.onend = u.onerror = end; speechSynthesis.speak(u);
+      wake = end; onAmp(null); u.onstart = () => { begin(); onTalk(true); }; u.onend = u.onerror = end; speechSynthesis.speak(u);
     });
   }
   function play({ audio, rate }) {
@@ -23,12 +23,14 @@ export function createVoice({ api, cfg, onAmp, onTalk }) {
   }
   return {
     stop() { turn++; try { source?.stop(); } catch {} source = null; speechSynthesis.cancel(); wake?.(); onTalk(false); },
-    async speak(text) {
+    // begin() is called once, at the moment the first word is heard.
+    async speak(text, begin = () => {}) {
       const mine = ++turn, parts = sentences(text); let next = api.invoke('speak', parts[0]);
       for (let i = 0; i < parts.length; i++) {
         const clip = await next; if (mine !== turn) return;
-        if (!clip) return windowsVoice(parts.slice(i).join(' '));
+        if (!clip) return windowsVoice(parts.slice(i).join(' '), i ? () => {} : begin);
         next = i + 1 < parts.length ? api.invoke('speak', parts[i + 1]) : null;
+        if (!i) begin();
         await play(clip); if (mine !== turn) return;
       }
     },

@@ -11,6 +11,7 @@ const { Brain } = require('./brain');
 const { Speech } = require('./speech');
 const { Voice, VOICES } = require('./voice');
 const { Life } = require('./life');
+const { fixedLines } = require('./personality');
 const { RoomLink, PORT } = require('./room-link');
 const crypto = require('node:crypto');
 const { execFile } = require('node:child_process');
@@ -24,7 +25,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: t
 if (!app.requestSingleInstanceLock()) app.quit(); else app.whenReady().then(start);
 
 let voice, life, room, away = false, hiddenByUser = false, desktopShowing = false, roomClients = 0;
-let pet, prefs, tray, settings, brain, speech, spotify, helper, timers, busy = false, dragging = null, glide = null, hotkeyOk = true, quitting = false, asleep = false;
+let pet, prefs, tray, settings, brain, speech, spotify, helper, timers, busy = false, dragging = null, glide = null, hotkeyOk = true, quitting = false, asleep = false, dismissed = false, walkingOff = false;
 
 const send = (channel, ...args) => { if (pet && !pet.isDestroyed()) pet.webContents.send(channel, ...args); };
 
@@ -56,6 +57,7 @@ function start() {
   spotify = new Spotify({ dir, openUrl, clientId: () => settings.data.spotifyClientId, crypt: { encrypt: (s) => safeStorage.encryptString(s), decrypt: (b) => safeStorage.decryptString(b) } });
   timers = new Timers(path.join(dir, 'timers.json'), (t) => whenPetReady(() => {
     const r = brain.timerDone(t);
+    if (dismissed) return new Notification({ title: settings.data.name, body: r.text }).show();
     callBack(false);
     new Notification({ title: settings.data.name, body: r.text }).show();
     send('say', { ...r, chime: true });
@@ -68,7 +70,7 @@ function start() {
   brain = new Brain({ settings, actions });
   life = brain.life = new Life({ settings, emit: (what, item) => whenPetReady(() => {
     if (what === 'item') send('item', item);
-    else if (what === 'break') { callBack(false); const r = brain.breakTime(); new Notification({ title: settings.data.name, body: r.text }).show(); send('say', { ...r, chime: true }); }
+    else if (what === 'break') { const r = brain.breakTime(); new Notification({ title: settings.data.name, body: r.text }).show(); if (dismissed) return; callBack(false); send('say', { ...r, chime: true }); }
     else if (what === 'walkoff' && !asleep) send('say', brain.walkOff());
   }) });
   setInterval(() => life.tick(30, { idle: powerMonitor.getSystemIdleTime(), busy, away }), 30000);
@@ -77,6 +79,7 @@ function start() {
   watchDesktop();
   actions.scan().catch((e) => console.error('[apps]', e.message));
 
+  rehearse().catch((e) => console.error('[voice]', e.message));
   createPet(); createTray(); applyHotkey(); wander();
   ensureSpeech();
 }
@@ -136,7 +139,7 @@ function watchDesktop() {
 }
 function roomAct(what) {
   if (what === 'door') return send('say', brain.reply('myRoom', 'annoyed'));
-  if (what === 'click') return away || hiddenByUser ? callBack(true) : send('listen', true);
+  if (what === 'click') return away || hiddenByUser || walkingOff ? callBack(true) : send('listen', true);
   if (/^item:(juice|beer|smoke)$/.test(what)) { const item = what.slice(5); if (item === 'juice' || settings.data.vices) send('item', item); }
 }
 function roomKey() {
@@ -155,14 +158,17 @@ function slide(toX, done) {
 }
 const edgeX = () => { const b = pet.getBounds(), a = screen.getDisplayNearestPoint({ x: b.x + 150, y: b.y + 150 }).bounds; return b.x + 150 > a.x + a.width / 2 ? a.x + a.width - 90 : a.x - SIZE.width + 90; };
 let home = null;
-function leave() {
-  if (away) return;
-  const gone = () => { away = true; busy = false; settle(); send('gone'); };
+// When you sent Berry away yourself (asked), only you can bring it back: reminders arrive as plain notifications.
+function leave(asked) {
+  if (away || walkingOff) return;
+  dismissed = asked === true; walkingOff = true;
+  const gone = () => { walkingOff = false; away = true; busy = false; settle(); send('gone'); };
   if (!pet.isVisible()) return gone();
   home = pet.getBounds(); slide(edgeX(), gone);
 }
 function callBack(greet) {
-  hiddenByUser = false;
+  hiddenByUser = dismissed = false;
+  if (walkingOff) { clearInterval(glide); glide = null; walkingOff = false; away = true; } // changed your mind while it was still walking
   if (!away) return settle();
   away = false; send('back');
   const hello = () => { if (greet) send('say', brain.reply('back', 'annoyed')); };
@@ -229,13 +235,13 @@ function applyHotkey() {
   globalShortcut.unregisterAll();
   hotkeyOk = true;
   if (!settings.data.hotkey) return;
-  try { hotkeyOk = globalShortcut.register(settings.data.hotkey, () => (away || hiddenByUser ? callBack(true) : send('listen'))); } catch { hotkeyOk = false; }
+  try { hotkeyOk = globalShortcut.register(settings.data.hotkey, () => (away || hiddenByUser || walkingOff ? callBack(true) : send('listen'))); } catch { hotkeyOk = false; }
 }
 function menu() {
   const s = settings.data;
   return Menu.buildFromTemplate([
-    { label: away ? `Call ${s.name} back` : 'Talk', click: () => (away || hiddenByUser ? callBack(true) : send('listen')) },
-    { label: 'Type a command', click: () => { away = hiddenByUser = false; desktopShowing = false; settle(); pet.show(); send('type'); } },
+    { label: away ? `Call ${s.name} back` : 'Talk', click: () => (away || hiddenByUser || walkingOff ? callBack(true) : send('listen')) },
+    { label: 'Type a command', click: () => { away = hiddenByUser = dismissed = false; desktopShowing = false; settle(); pet.show(); send('type'); } },
     { type: 'separator' },
     { label: 'Speak replies out loud', type: 'checkbox', checked: s.replyMode !== 'bubble', click: (i) => change({ replyMode: i.checked ? 'both' : 'bubble' }) },
     { label: 'Wander around', type: 'checkbox', checked: s.wander, click: (i) => change({ wander: i.checked }) },
@@ -291,29 +297,40 @@ on('drag', (phase) => {
   } else if (dragging) { clearInterval(dragging.timer); dragging = null; const { x, y } = pet.getBounds(); settings.update({ position: { x, y } }); }
 });
 on('open-settings', openPrefs);
-on('leave', leave);
+on('leave', (asked) => leave(asked));
 on('view', (v) => { if (roomClients && v && typeof v === 'object') room.send({ mood: String(v.mood), text: v.text == null ? null : String(v.text).slice(0, 400), talking: Boolean(v.talking), amp: Number(v.amp) || 0, level: Number(v.level) || 0, item: String(v.item) }); });
 on('open-dashboard', () => openUrl('https://developer.spotify.com/dashboard'));
 handle('status', status);
 handle('save', change);
 handle('can-listen', async () => {
-  if (speech.state !== 'off') return true;
+  if (speech.state !== 'off') { if (usesKokoro() && voice.installed()) voice.start().catch(() => {}); return true; } // get the voice ready while you talk
   return ensureSpeech();
 });
 const wait = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('too slow')), ms))]);
 // Returns null when the Windows voice should be used instead.
+const speed = () => +(settings.data.voiceSpeed / settings.data.voicePitch).toFixed(3);
 handle('speak', async (text) => {
   if (!usesKokoro() || !voice.installed()) return null;
-  try { return await wait(voice.speak(String(text).slice(0, 400), settings.data.voice, +(settings.data.voiceSpeed / settings.data.voicePitch).toFixed(3)), 20000); } catch (e) { console.error('[voice]', e.message); return null; }
+  try { return await wait(voice.speak(String(text).slice(0, 400), settings.data.voice, speed()), 20000); } catch (e) { console.error('[voice]', e.message); return null; }
 });
 handle('save-room', saveRoom);
-handle('typed', (text) => brain.handle(String(text).slice(0, 1000)));
+// From the moment you send Berry away, reminders stop calling it back.
+const reply = async (text) => { const r = await brain.handle(text); dismissed = Boolean(r.asked); return r; };
+handle('typed', (text) => reply(String(text).slice(0, 1000)));
+// Records Berry's stock lines one at a time while nothing else is going on, so they play without a wait.
+async function rehearse() {
+  const { sentences } = await import('./ui/sentences.mjs'), parts = [...new Set(fixedLines().flatMap(sentences))];
+  setInterval(() => {
+    if (busy || voice.state !== 'ready' || voice.jobs.size || speech.jobs.size || !usesKokoro() || powerMonitor.isOnBatteryPower()) return;
+    const next = parts.find((l) => !voice.has(l, settings.data.voice, speed())); if (next) voice.speak(next, settings.data.voice, speed()).catch(() => {});
+  }, 4000);
+}
 handle('heard', async (audio) => {
   if (!(audio instanceof Float32Array) || audio.length > 16000 * 30) throw new Error('Bad audio');
   let text; const began = Date.now();
   try { text = await speech.transcribe(audio); } catch (e) { console.error('[speech]', e.message); return { text: 'My ears stopped working. Try again.', mood: 'annoyed', listen: false }; }
   if (DRY) console.log('[dry] heard', JSON.stringify(text), `${Date.now() - began}ms for ${(audio.length / 16000).toFixed(1)}s of sound`);
-  return { heard: text, ...(await brain.handle(text)) };
+  return { heard: text, ...(await reply(text)) };
 });
 handle('spotify', async (what) => {
   if (what === 'disconnect') { spotify.disconnect(); return status(); }

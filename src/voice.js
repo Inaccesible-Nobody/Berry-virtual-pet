@@ -12,11 +12,13 @@ const KEEP = 300;
 
 // Remembers recordings, so a line Berry has said before plays instantly.
 class Voice extends ModelProcess {
-  constructor(dir, cacheDir) { super(dir, 'voice-worker.mjs', 15); this.cacheDir = cacheDir; fs.mkdirSync(cacheDir, { recursive: true }); }
+  constructor(dir, cacheDir) { super(dir, 'voice-worker.mjs', 60); this.cacheDir = cacheDir; fs.mkdirSync(cacheDir, { recursive: true }); }
   installed() { return fs.existsSync(path.join(this.dir, 'onnx-community', 'Kokoro-82M-v1.0-ONNX', 'onnx', 'model_quantized.onnx')); }
+  fileFor(text, voice, speed) { return path.join(this.cacheDir, createHash('sha1').update(`${voice}|${speed}|${text}`).digest('hex') + '.pcm'); }
+  has(text, voice, speed) { return fs.existsSync(this.fileFor(text, voice, speed)); }
   async speak(text, voice, speed) {
     if (!VOICES.some(([id]) => id === voice)) voice = VOICES[0][0];
-    const file = path.join(this.cacheDir, createHash('sha1').update(`${voice}|${speed}|${text}`).digest('hex') + '.pcm');
+    const file = this.fileFor(text, voice, speed);
     try { const b = fs.readFileSync(file); fs.utimes(file, new Date(), new Date(), () => {}); return { audio: new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), rate: 24000 }; } catch {}
     const out = await this.run({ text, voice, speed });
     fs.writeFile(file, Buffer.from(out.audio.buffer, out.audio.byteOffset, out.audio.byteLength), () => this.trim());

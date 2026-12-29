@@ -76,7 +76,7 @@ class Brain {
       case 'chat.date': return { text: `It's ${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}.`, mood: 'idle', listen: false };
       case 'serious': return { text: this.line('serious'), mood: 'idle', listen: false };
       case 'react': return { ...this.reply(c.key, c.mood), item: c.item && (c.item === 'juice' || this.cfg.vices) ? c.item : undefined };
-      case 'chat.leave': return { ...this.reply('leaveAsked', 'annoyed'), leave: true };
+      case 'chat.leave': return { ...this.reply('leaveAsked', 'annoyed', { how: this.cfg.hotkey ? `Press ${this.cfg.hotkey.replace(/CommandOrControl|Control/, 'Ctrl').replace(/\+/g, ' ')}` : 'Click my tray icon' }), leave: true, asked: true };
       case 'chat.sleep': return this.reply('sleep', 'sleeping');
       case 'chat.shutup': return this.reply('shutup', 'annoyed');
       case 'chat.roast': case 'chat.joke': case 'chat.who': case 'chat.help': case 'chat.thanks': case 'chat.hello': case 'chat.howareyou':

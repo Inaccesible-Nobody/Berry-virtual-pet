@@ -41,15 +41,19 @@ async function respond(r) {
   const mine = ++turn;
   voice.stop();
   if (r.item) berry.item = r.item;
-  setState('talking'); mood(r.mood || 'happy');
+  setState('talking');
   const reading = Math.max(3500, r.text.length * 75);
   // Voice-only mode still shows questions, so you know it is waiting for an answer.
-  if (cfg.replyMode !== 'voice' || r.listen) show(r.text, 0); else bubble.hidden = true;
+  // The bubble and the pose wait for the voice, so you see and hear it together. A very late voice does not hold them up forever.
+  let revealed = false;
+  const reveal = () => { if (revealed || mine !== turn) return; revealed = true; mood(r.mood || 'happy'); if (cfg.replyMode !== 'voice' || r.listen) show(r.text, 0); else bubble.hidden = true; };
+  if (cfg.replyMode === 'bubble') reveal(); else setTimeout(reveal, 6000);
   if (r.chime) { chime(); await new Promise((f) => setTimeout(f, 700)); }
-  if (cfg.replyMode !== 'bubble') await voice.speak(r.text); else if (r.listen) await new Promise((f) => setTimeout(f, Math.min(1800, reading / 2)));
+  if (cfg.replyMode !== 'bubble') await voice.speak(r.text, reveal); else if (r.listen) await new Promise((f) => setTimeout(f, Math.min(1800, reading / 2)));
   if (mine !== turn) return;
+  reveal();
   if (!r.listen) { clearTimeout(hideTimer); hideTimer = setTimeout(() => { bubble.hidden = true; }, cfg.replyMode === 'bubble' ? reading : 2500); }
-  if (r.leave) { mood('leaving'); hideTimer = setTimeout(() => { bubble.hidden = true; }, 1500); return api.send('leave'); }
+  if (r.leave) { mood('leaving'); hideTimer = setTimeout(() => { bubble.hidden = true; }, 1500); return api.send('leave', Boolean(r.asked)); }
   setState('idle');
   if (r.listen && !r.typed) return listen(true);
   if (r.listen) return openType();

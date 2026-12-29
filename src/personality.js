@@ -49,7 +49,7 @@ const LINES = {
   error: ["That didn't work. {what}"],
   poke: ['Hey. Personal space.', 'What.'],
   walkOff: ["I can't do this anymore. You keep working, I'm going to go take a rest.", "I'm clocking out. Don't call me unless something's on fire.", 'Watching you work is exhausting. Bye.', "Going out for some air. And possibly forever.", "My shift is over. I never had a shift. Still leaving."],
-  leaveAsked: ["Finally. Don't wait up.", 'Say less.', "Fine. You'll miss me in four minutes.", 'Best idea you have had all day.'],
+  leaveAsked: ["Fine, I'm gone. {how} when you miss me.", "Finally. Don't wait up.", 'Say less. {how} if you need me.', "Fine. You'll miss me in four minutes.", 'Best idea you have had all day.'],
   back: ["You called? I was having the best day of my life.", 'Five minutes. I got five minutes.', "I'm back. Try to contain your joy.", 'What did you break?'],
   break: ["That's {n} straight. Touch some grass, have some coffee.", "{n}. Your chair has filed a complaint. Go walk.", "You've been at it for {n}. Even my juice took a break.", 'Blink. Stand up. Drink water. {n} is enough, hero.', "{n} without moving? Statues do more cardio. Go get a coffee."],
   overload: ["Whoa, whoa. I have two flippers.", "That's a lot of jobs for someone paid in juice.", 'Breathe. One of us has to.', "Do I look like a team to you?"],
@@ -81,4 +81,6 @@ function say(key, vars = {}, level = 2, random = Math.random) {
   if (TAILED.has(key) && random() < chance) line += ' ' + TAILS[Math.floor(random() * TAILS.length)];
   return line.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
 }
-module.exports = { say, LINES };
+// Lines with nothing to fill in, which can be recorded before they are needed.
+const fixedLines = () => [...Object.values(LINES).flat(), ...TAILS].filter((l) => !l.includes('{'));
+module.exports = { say, LINES, fixedLines };

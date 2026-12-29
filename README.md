@@ -28,7 +28,7 @@ A sarcastic penguin for your Windows desktop. It sips mango juice, does what you
 | "Set a timer for ten minutes", "remind me to call Raj in an hour" | Timers and reminders |
 | "Volume 40", "mute", "take a screenshot", "lock my PC" | PC controls |
 | "I have so much work", "we got the client", "you're fired" | Berry reacts |
-| "Go take a break" | Berry leaves |
+| "Leave", "go away", "hide", "get off my screen" | Berry walks off and stays hidden until you press Ctrl+Alt+B |
 | "Roast me" | You asked for it |
 
 ## Berry's Loft, the live wallpaper
