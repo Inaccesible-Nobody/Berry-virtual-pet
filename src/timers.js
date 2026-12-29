@@ -6,7 +6,7 @@ class Timers {
     let saved = []; try { saved = JSON.parse(fs.readFileSync(file, 'utf8')); } catch {}
     for (const t of Array.isArray(saved) ? saved : []) if (Number.isFinite(t?.at)) { this.list.push(t); this.arm(t); }
   }
-  save() { fs.writeFileSync(this.file, JSON.stringify(this.list)); }
+  save() { fs.writeFileSync(this.file, JSON.stringify(this.list)); this.onChange?.(); }
   arm(t) {
     const left = t.at - Date.now();
     this.handles.set(t, setTimeout(() => {

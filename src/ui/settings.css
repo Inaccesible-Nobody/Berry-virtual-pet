@@ -19,3 +19,4 @@ ol { padding-left: 20px; color: var(--soft); margin-bottom: 8px; } ol b { color:
 .list { display: grid; gap: 10px; margin-bottom: 12px; } .item { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; } .item label { display: grid; gap: 3px; color: var(--soft); font-size: 12.5px; } .item input:not([type=checkbox]), .item textarea { width: 100%; font-size: 14px; }
 .routine { padding: 14px; border: 1px solid var(--line); border-radius: 10px; } .routine .wide { grid-column: 1 / -1; } .routine textarea { min-height: 84px; resize: vertical; } .routine .check { display: flex; gap: 8px; align-items: center; grid-column: 1 / -1; }
 #saved { position: fixed; right: 20px; bottom: 14px; color: var(--soft); }
+.row.off > span { color: var(--soft); text-decoration: line-through; } .row.off small { text-decoration: none; display: block; }

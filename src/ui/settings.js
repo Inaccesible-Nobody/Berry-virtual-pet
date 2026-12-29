@@ -3,10 +3,11 @@ import { createVoice } from './say.js';
 const api = window.pet, $ = (id) => document.getElementById(id);
 let st = await api.invoke('status');
 const ATTITUDE = ['Polite', 'Mildly sassy', 'Sarcastic', 'Savage'];
-let savedTimer;
+let savedTimer, gone = []; // gone: reminders removed on this visit
 async function save(patch) { render(await api.invoke('save', patch)); $('saved').textContent = 'Saved'; clearTimeout(savedTimer); savedTimer = setTimeout(() => { $('saved').textContent = ''; }, 1500); }
 
 function tab(id) {
+  if (id !== 'reminders' && gone.length) { gone = []; api.invoke('reminders').then(showReminders); }
   document.querySelectorAll('section').forEach((s) => s.classList.toggle('on', s.id === id));
   document.querySelectorAll('nav button').forEach((b) => (b.dataset.tab === id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
 }
@@ -90,5 +91,17 @@ function routine(r = { name: '', phrase: '', steps: [], background: false }) {
 const saveRoutines = () => save({ routines: [...$('routineList').children].map((x) => x.read()) });
 $('addContact').addEventListener('click', () => contact().focus()); $('addRoutine').addEventListener('click', () => routine().focus());
 
+// Removing is instant, and Undo stays on the row until you leave the page.
+function showReminders(list) {
+  const rows = [...list, ...gone.filter((g) => !list.some((r) => r.key === g.key)).map((g) => ({ ...g, off: true }))].sort((a, b) => Number(a.key.split('|')[0]) - Number(b.key.split('|')[0]));
+  $('noReminders').hidden = rows.length > 0;
+  $('reminderList').replaceChildren(...rows.map((r) => {
+    const act = async () => { const id = r.off ? 'undo' : 'remove'; gone = gone.filter((g) => g.key !== r.key); if (!r.off) gone.push(r); showReminders(await api.invoke('reminders', id, r.key)); [...$('reminderList').children].find((x) => x.dataset.key === r.key)?.querySelector('button').focus(); };
+    const row = el('div', { className: 'row' + (r.off ? ' off' : '') }, el('span', {}, r.label, el('small', { textContent: r.off ? 'Removed' : r.when[0].toUpperCase() + r.when.slice(1) + (r.timer ? ' (timer)' : '') })), el('button', { textContent: r.off ? 'Undo' : 'Remove', ariaLabel: `${r.off ? 'Undo removing' : 'Remove'} ${r.label}`, onclick: act }));
+    row.dataset.key = r.key; return row;
+  }));
+}
+api.on('reminders', showReminders); api.on('tab', (id) => { if ($(id)) tab(id); });
+
 render(st); st.settings.contacts.forEach(contact); st.settings.routines.forEach(routine);
-tab('general'); mics(); voices(); api.on('settings', render);
+tab(location.hash === '#reminders' ? 'reminders' : 'general'); showReminders(await api.invoke('reminders')); mics(); voices(); api.on('settings', render);

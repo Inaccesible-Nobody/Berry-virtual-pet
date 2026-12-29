@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><title>Settings</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'">
 <link rel="stylesheet" href="settings.css"></head><body>
-<nav aria-label="Settings sections"><button data-tab="general">Personality</button><button data-tab="voice">Voice and mic</button><button data-tab="room">Room</button><button data-tab="spotify">Spotify</button><button data-tab="contacts">WhatsApp</button><button data-tab="routines">Routines</button></nav>
+<nav aria-label="Settings sections"><button data-tab="general">Personality</button><button data-tab="reminders">Reminders</button><button data-tab="voice">Voice and mic</button><button data-tab="room">Room</button><button data-tab="spotify">Spotify</button><button data-tab="contacts">WhatsApp</button><button data-tab="routines">Routines</button></nav>
 <main>
 <section id="general"><h1>Personality</h1>
   <label class="row"><span>Name<small>What you call your pet.</small></span><input data-key="name" maxlength="24"></label>
@@ -16,6 +16,8 @@
   <label class="row"><span>Start with Windows</span><input type="checkbox" data-key="startWithWindows"></label>
   <div class="row"><span>Quit<small id="quitText">Closes your pet completely. Reminders can't ring until you start it again.</small></span><div class="test"><button id="quit">Quit</button></div></div>
 </section>
+<section id="reminders"><h1>Reminders</h1><p id="noReminders">Nothing saved. Say “remind me to call Mom tomorrow at 5 PM”.</p>
+  <div id="reminderList"></div></section>
 <section id="voice"><h1>Voice and mic</h1>
   <label class="row"><span>Microphone<small>Automatic skips Steam and VR microphones.</small></span><select id="mic"></select></label>
   <div class="row"><span>Microphone test<small id="testText">Speak and watch the bar move.</small></span><div class="test"><meter id="level" min="0" max="1" value="0" aria-label="Microphone level"></meter><button id="test">Test</button></div></div>

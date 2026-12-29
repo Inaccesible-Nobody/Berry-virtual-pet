@@ -65,7 +65,7 @@ const LINES = {
   planPast: ["{when} is already gone. I'm a penguin, not a time machine. When, then?"],
   planNone: ['Nothing{scope}. Suspicious.', 'You have nothing{scope}. Living the dream.'],
   planLate: ['You missed one while I was off. {what}. It was for {when}.'],
-  planSure: ['Remove {what}? Yes or no.'], planGone: ['{what}, gone.'], planKept: ["Fine, it stays."], planWhich: ['Which one?'], planMissing: ["I don't have a reminder like \"{what}\"."],
+  planSure: ['Remove {what}? Yes or no.'], planGone: ['{what}, gone.'], planKept: ["Fine, it stays."], planWhich: ['Which one? {list}'], planMissing: ["Nothing called \"{what}\". I have: {list} Which one?"], planNotFound: ["I don't have a reminder like \"{what}\"."], planOpen: ['There. Every promise you made to yourself.', 'Your reminders. Look at them. Feel something.'],
   noRepeat: ["I can't do repeating reminders yet. Give me one date and time."],
   waWho: ['Message who?'], waWhat: ['Saying what?'],
   waReady: ["Typed it out for {what}. You press send, I'm not taking the blame."],

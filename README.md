@@ -29,6 +29,7 @@ A sarcastic penguin for your Windows desktop. It sips mango juice, does what you
 | "Set a timer for ten minutes", "remind me to call Raj in an hour" | Timers and reminders |
 | "Remind me to pay rent on 5 January at 10 am" | Reminds you then, even after a restart |
 | "What's on my schedule?", "what do I have tomorrow?", "cancel the rent reminder" | Your upcoming reminders |
+| "Do I have any reminders?", "delete a reminder", "delete the second one" | Lists them with numbers and asks before deleting. "Open my reminders" shows them all in Settings |
 | "Clear your cache" | Asks first, then deletes his saved voice lines and temporary files. He also offers once they pass 100 MB |
 | "Add a dentist visit to Google, Friday at 4", "add that to Google" | Opens Google Calendar with it filled in. You press Save. Reminders stay with Berry unless you say Google |
 | "Volume 40", "mute", "take a screenshot", "lock my PC" | PC controls |

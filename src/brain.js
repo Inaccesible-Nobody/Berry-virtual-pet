@@ -28,7 +28,10 @@ class Brain {
         const r = await pending(clean(text, this.cfg.name));
         if (r) { this.misses = 0; return r; }
       }
-      const cmd = understand(text, this.cfg);
+      let cmd = understand(text, this.cfg);
+      // "Delete the second one", right after hearing the list
+      const drop = this.listed && Date.now() - this.listed.at < 180000 && ['unknown', 'notyet'].includes(cmd.intent) && clean(text, this.cfg.name).match(/^(?:.*\b)?(?:delete|remove|cancel|drop|clear|erase)\s+(.+)$/i);
+      if (drop) return this.unplan({ what: drop[1] }, this.listed.list.filter((t) => this.actions.timers.list.includes(t)));
       if (arguing && cmd.intent === 'silence') return this.reply('lastWord', 'happy');
       if (['unknown', 'react'].includes(cmd.intent) && this.cfg.roastLevel > 0) {
         const key = cmd.intent === 'react' ? (['insulted', 'fired'].includes(cmd.key) ? cmd.key : null) : remark(text) || (arguing ? 'comeback' : null);
@@ -88,6 +91,7 @@ class Brain {
       case 'plan.google': return this.toGoogle(c.pick);
       case 'plan.list': return this.agenda(c);
       case 'plan.cancel': return this.unplan(c);
+      case 'plan.open': a.io.openReminders(); return this.reply('planOpen', 'happy');
       case 'plan.repeat': return this.reply('noRepeat', 'confused');
       case 'whatsapp': return this.whatsapp(c);
       case 'chat.time': return { text: `It's ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}.`, mood: 'idle', listen: false };
@@ -184,24 +188,42 @@ class Brain {
     const l = this.actions.timers.reminders(), t = !pick && l.includes(this.lastPlan) ? this.lastPlan : l.length === 1 ? l[0] : null;
     if (t) return this.keep(t.label, t.at, true);
     if (!l.length) return this.ask('planWhat', {}, (x) => this.plan(x.replace(/^(?:to|about|that)\s+/i, ''), null, true));
-    return this.ask('planOne', {}, (x) => { const hit = this.findPlan(x, l); return hit ? this.keep(hit.label, hit.at, true) : this.reply('planMissing', 'confused', { what: x }); });
+    return this.ask('planOne', {}, (x) => { const hit = this.findPlan(x, l); return hit ? this.keep(hit.label, hit.at, true) : this.reply('planNotFound', 'confused', { what: x }); });
   }
   findPlan(what, l) { return bestMatch(what, l, (t) => t.label || '', 0.6)?.item || l.find((t) => (t.label || '').toLowerCase().includes(what.toLowerCase().replace(/^the | (?:reminder|task|one)$/g, ''))); }
   agenda({ day, week }) {
     const now = new Date(), from = day ? +day : 0, to = day ? +midnight(day, 1) : week ? +midnight(now, 7) : Infinity;
     const l = this.actions.timers.reminders().filter((t) => t.at >= from && t.at < to), scope = day ? ' ' + dayName(day) : week ? ' in the next seven days' : '';
     if (!l.length) return this.reply('planNone', 'idle', { scope });
+    this.listed = { at: Date.now(), list: l };
     const first = l.slice(0, 3).map((t) => `${pretty(sayWhen(t.at).replace(/^on /, ''))}, ${t.label || 'a reminder'}.`), more = l.length - first.length;
-    return { text: `${l.length === 1 ? 'One thing' : l.length + ' things'}${scope || ' coming up'}. ${first.join(' ')}${more ? ` And ${more} more.` : ''}`, mood: l.length > 3 ? 'shocked' : 'happy', listen: false };
+    return { text: `${l.length === 1 ? 'One thing' : l.length + ' things'}${scope || ' coming up'}. ${first.join(' ')}${more ? ` And ${more} more. Say open my reminders to see them all.` : ''}`, mood: l.length > 3 ? 'shocked' : 'happy', listen: false };
   }
-  unplan({ all, what }) {
-    const T = this.actions.timers, l = T.reminders(); if (!l.length) return this.reply('planNone', 'idle', { scope: '' });
-    const drop = (gone) => { T.remove(gone); return this.reply('planGone', 'idle', { what: gone.length === 1 ? gone[0].label || 'That reminder' : `All ${gone.length} reminders` }); };
-    const confirm = (gone) => this.ask('planSure', { what: gone.length === 1 ? `"${gone[0].label || 'a reminder'}", ${sayWhen(gone[0].at)}` : `all ${gone.length} reminders` }, (t) => { const y = yesNo(t); return y === true ? drop(gone) : y === false ? this.reply('planKept', 'idle') : null; });
-    if (all) return confirm(l);
-    if (!what) return l.length === 1 ? confirm(l) : this.ask('planWhich', {}, (t) => this.unplan({ what: t }));
-    const hit = this.findPlan(what, l);
-    return hit ? confirm([hit]) : this.reply('planMissing', 'confused', { what });
+  // Removes reminders: all of them, or the ones you describe by name, number, day or time. Always asks first.
+  unplan({ all, what }, l = this.actions.timers.reminders()) {
+    if (!l.length) return this.reply('planNone', 'idle', { scope: '' });
+    const T = this.actions.timers, name = (t) => t.label || 'a reminder', join = (x) => (x.length > 1 ? `${x.slice(0, -1).join(', ')} and ${x.at(-1)}` : x[0]);
+    const confirm = (gone) => this.ask('planSure', { what: gone.length === 1 ? `"${name(gone[0])}", ${sayWhen(gone[0].at)}` : gone.length === l.length && l.length > 3 ? `all ${gone.length} reminders` : `${gone.length} reminders: ${join(gone.map(name))}` }, (t) => {
+      const y = yesNo(t); if (y === false) return this.reply('planKept', 'idle'); if (y !== true) return null;
+      T.remove(gone); return this.reply('planGone', 'idle', { what: gone.length === 1 ? pretty(name(gone[0])) : `${gone.length} reminders` });
+    });
+    const hits = all ? l : what ? this.selectPlans(what, l) : l.length === 1 ? l : [];
+    if (hits.length) return confirm(hits);
+    const some = l.slice(0, 5).map((t, i) => `${i + 1}, ${name(t)}, ${sayWhen(t.at)}.`).join(' ') + (l.length > 5 ? ` And ${l.length - 5} more.` : '');
+    return this.ask(what ? 'planMissing' : 'planWhich', { what, list: some }, (t) => { const x = this.selectPlans(t, l); return x.length ? confirm(x) : null; });
+  }
+  selectPlans(text, l) {
+    const s = text.toLowerCase().replace(/[.!?"]/g, '').trim(); if (/^(all|both|everything|them all|them|every one|all of (them|it)|both of them)$/.test(s)) return l;
+    const NTH = { first: 1, '1st': 1, one: 1, second: 2, '2nd': 2, two: 2, third: 3, '3rd': 3, three: 3, fourth: 4, '4th': 4, four: 4, fifth: 5, '5th': 5, five: 5 };
+    const one = (x) => {
+      const m = x.match(/^(?:the )?(?:number |no )?(\w+?)(?: one| reminder)?$/), n = m && (NTH[m[1]] || (/^\d$/.test(m[1]) ? Number(m[1]) : 0));
+      if (m?.[1] === 'last') return [l.at(-1)]; if (n) return l[n - 1] ? [l[n - 1]] : [];
+      const w = parseWhen(x.replace(/^(?:the )?(?=\d)/, 'at ')) , bare = w && !w.rest.replace(/\b(the|one|ones|reminder|for|at|on)\b/g, '').trim();
+      if (bare) return l.filter((t) => { const d = new Date(t.at); return (!w.dated || +midnight(d) === +midnight(w.day)) && (!w.timed || (d.getHours() * 60 + d.getMinutes()) % 720 === w.minutes % 720); });
+      const hit = x.length > 2 && this.findPlan(x, l); return hit ? [hit] : [];
+    };
+    const whole = one(s); if (whole.length) return whole;
+    const parts = s.split(/\s*(?:,|\band\b)\s*/).filter(Boolean).map(one); return parts.every((x) => x.length) ? l.filter((t) => parts.flat().includes(t)) : [];
   }
 
   async whatsapp(c) {

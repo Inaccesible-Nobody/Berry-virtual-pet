@@ -102,10 +102,18 @@ function parsePlan(t, p, now) {
   if (/^(clear|clean|delete|empty|wipe|remove|free|flush|reset)\b.*\b(cache|cash|temp(orary)? files|junk( files)?)\b/.test(p) && !/\b(chrome|browser|windows|pc|edge|recycle)\b/.test(p) || /^how (big|large|much) is (your|the) (cache|cash)\b/.test(p)) return { intent: 'cache' };
   const LIST = '(?:schedule|tasks?|task list|reminders?|to-?\\s?do(?:s| list)?|agenda|calendar|plans?|list)';
   // Taking something off
-  if (/^(cancel|clear|remove|delete|drop|forget)\b/.test(p) && /\b(reminders?|tasks?|schedule|to ?do( list)?|agenda)\b/.test(p)) {
-    const all = /\b(all|every|everything)\b/.test(p) || /^clear\b/.test(p) || /^\w+ (my |the )?(reminders|tasks)$/.test(p);
-    const what = t.replace(/^\S+\s+/, '').replace(new RegExp(`\\s*\\b(?:from|off|on|in)\\s+(?:my|the)\\s+${LIST}$`, 'i'), '').replace(/^(?:all|my|the|every|that)\s+/i, '').replace(/\b(?:reminders?|tasks?)\b/i, ' ');
-    return { intent: 'plan.cancel', all, what: all ? null : label(what) };
+  const want = t.replace(/^(?:(?:i(?:'d| would)?(?: really)? (?:like|want|love|need) to|(?:can|could|will|would) you|please|let's)\s+)+/i, ''), first = plain(want);
+  if ((m = want.match(/^(?:don'?t|do not|stop|no need to|you don'?t (?:have|need) to)\s+remind(?:ing)? me(?:\s+(?:about|to|of|that))?\b\s*(.*)$/i))) return { intent: 'plan.cancel', all: false, what: label(m[1]) };
+  if (/^(cancel|clear|remove|delete|drop|forget|erase|scrap|get rid of)\b/.test(first) && /\b(reminders?|tasks?|schedule|to ?do( list)?|agenda)\b/.test(first)) {
+    const what = label(want.replace(/^(?:get rid of|\S+)\s+/i, '').replace(new RegExp(`\\s*\\b(?:from|off|on|in)\\s+(?:my|the)\\s+${LIST}$`, 'i'), '').replace(/^(?:(?:a few|a couple|some|any|one|all|every|both|my|the|that|this|of|an?)\b\s*)+/i, '').replace(/\b(?:reminders?|tasks?|schedule|agenda|to-?\s?do(?: list)?)\b/i, ' '));
+    return { intent: 'plan.cancel', all: !what && (/\b(all|every|everything|both)\b/.test(first) || /^clear\b/.test(first)), what };
+  }
+  // Seeing it
+  if (/^(open|launch|bring up|pull up)\s+(?:up )?(?:my |the |your )?(?:list of )?(reminders?|schedule|agenda)( list| page)?$/.test(first)) return { intent: 'plan.open' };
+  if (/^((my|the|all|upcoming|all my) )*(reminders|tasks|schedule|agenda|to ?do list)$/.test(first) || /^remind me (what|which|of what|about what)\b.*\b(i have|i need|i got|do i|to do|coming|my (tasks|reminders|schedule|day))\b/.test(first) ||
+      /^(what|which|whats)\b.*\b(remind me|reminding me|reminders|on my (list|schedule|agenda|plate))\b/.test(first) || /^(what have you|what did you|what do you have) (saved|save|stored|noted|written down)\b/.test(first) ||
+      /\breminders\b/.test(first) && /^(how many|do|are|is|have|any|show|list|read|tell|give|see|view|check|hear|look at|go through|let me|display|say)\b/.test(first)) {
+    const w = parseWhen(t, now); return { intent: 'plan.list', day: w?.dated ? w.day : null, week: /\b(this|next) week\b/.test(p) };
   }
   // Google Calendar, only when it is asked for by name
   let google = false;
@@ -278,7 +286,7 @@ function parse(text, { name = '', contacts = [], routines = [], now = new Date()
 
 // ---- casual sentences ----
 const isJob = (c) => !/^(silence|unknown|react|question|notyet|serious)$/.test(c.intent) && (!c.intent.startsWith('chat.') || /^chat\.(leave|sleep|shutup|time|date|roast|joke)$/.test(c.intent));
-const STARTS = /\b(?:open|launch|close|quit|play|pause|resume|skip|search|google|look up|clear (?:your|the)|add (?:this|that|it|an?|the|my)|schedule an?|set (?:a|an|the)|remind me|mute|unmute|volume|turn (?:it|the)|take a|lock|go away|go to (?:sleep|bed)|get (?:out|off|lost)|leave|hide|shut up|be quiet)\b/gi;
+const STARTS = /\b(?:open|launch|close|quit|play|pause|resume|skip|search|google|look up|clear (?:your|the|my|all)|(?:delete|remove|cancel) (?:the|my|that|a|all|some)|add (?:this|that|it|an?|the|my)|schedule an?|set (?:a|an|the)|remind me|mute|unmute|volume|turn (?:it|the)|take a|lock|go away|go to (?:sleep|bed)|get (?:out|off|lost)|leave|hide|shut up|be quiet)\b/gi;
 // Only words that lead into an order count, so "I need to leave" is not one but "I was kidding just leave" is.
 const LEADS = /\b(?:you to|(?:can|could|would|will) you|please|and|then|now|just|kidding|joking|ok|okay|fine|so|but|sorry|lets|alright|well|serious|seriously|anyway|actually|already|bro|dude|man|buddy|berry|whatever|ugh|hey|listen|look|yeah|yes|no|nah)$/;
 const REFUSED = /\b(?:dont|do not|didnt|never|not|wont|cant)(?: (?:want|need|ask|asked|tell|told|like|have))?(?: you)?(?: to| just)?$/;

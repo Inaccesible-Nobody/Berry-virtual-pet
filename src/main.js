@@ -6,6 +6,7 @@ const { Settings } = require('./settings');
 const { WinHelper } = require('./win-helper');
 const { Spotify, REDIRECT } = require('./spotify');
 const { Timers } = require('./timers');
+const { sayWhen } = require('./when');
 const { Actions } = require('./actions');
 const { Brain } = require('./brain');
 const { Speech } = require('./speech');
@@ -65,10 +66,11 @@ function start() {
     new Notification({ title: settings.data.name, body: r.text }).show();
     send('say', { ...r, chime: true });
   }));
+  timers.onChange = () => { if (prefs && !prefs.isDestroyed()) prefs.webContents.send('reminders', reminders()); };
   const actions = new Actions({ settings, helper, spotify, timers, io: {
     openUrl, folder: (n) => app.getPath(n),
     openPath: async (p) => { if (DRY) return console.log('[dry] path', p); const err = await shell.openPath(p); if (err) throw new Error(err); },
-    capture, cacheSize, clearCache,
+    capture, cacheSize, clearCache, openReminders: () => openPrefs('reminders'),
   } });
   brain = new Brain({ settings, actions });
   life = brain.life = new Life({ settings, emit: (what, item) => whenPetReady(() => {
@@ -272,7 +274,8 @@ function menu() {
     { type: 'separator' },
     { label: 'Speak replies out loud', type: 'checkbox', checked: s.replyMode !== 'bubble', click: (i) => change({ replyMode: i.checked ? 'both' : 'bubble' }) },
     { label: 'Wander around', type: 'checkbox', checked: s.wander, click: (i) => change({ wander: i.checked }) },
-    { label: 'Settings', click: openPrefs },
+    { label: 'Settings', click: () => openPrefs() },
+    { label: 'Reminders', click: () => openPrefs('reminders') },
     { type: 'separator' },
     { label: hiddenByUser || away ? `Show ${s.name}` : `Hide ${s.name}`, click: () => { if (hiddenByUser || away) callBack(false); else { hiddenByUser = true; settle(); } } },
   ]);
@@ -297,13 +300,17 @@ function change(patch) {
 const status = () => ({ settings: settings.data, spotifyConnected: spotify.connected, redirect: REDIRECT, hotkeyOk, typeKeyOk, speech: speech.state, speechInstalled: speech.installed(), voices: voice.installed() ? VOICES : [], roomConnected: roomClients > 0 });
 const usesKokoro = () => !settings.data.voice.startsWith('windows:');
 
-function openPrefs() {
-  if (prefs && !prefs.isDestroyed()) return prefs.focus();
+// What the Reminders page shows. Something removed there can be put back until the app closes.
+const removed = new Map(), keyOf = (t) => `${t.at}|${t.label || ''}|${t.reminder ? 1 : 0}`;
+const reminders = () => [...timers.list].sort((a, b) => a.at - b.at).map((t) => ({ key: keyOf(t), label: t.label || (t.reminder ? 'Reminder' : 'Timer'), when: sayWhen(t.at), timer: !t.reminder }));
+
+function openPrefs(tab) {
+  tab = typeof tab === 'string' ? tab : ''; if (prefs && !prefs.isDestroyed()) { if (tab) prefs.webContents.send('tab', tab); prefs.show(); return prefs.focus(); }
   prefs = new BrowserWindow({ width: 820, height: 640, minWidth: 620, minHeight: 480, title: 'Settings', icon: path.join(UI, 'icon.png'), autoHideMenuBar: true, backgroundColor: '#1d1826', show: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true } });
   prefs.setMenu(null); lockDown(prefs);
   prefs.once('ready-to-show', () => prefs.show());
-  prefs.loadURL('app://pet/settings.html');
+  prefs.loadURL('app://pet/settings.html' + (tab ? '#' + tab : ''));
 }
 
 // ---- messages from the windows ----
@@ -323,12 +330,18 @@ on('drag', (phase) => {
     dragging = { dx: c.x - b.x, dy: c.y - b.y, timer: every(() => { const p = screen.getCursorScreenPoint(); place(p.x - dragging.dx, p.y - dragging.dy); }, 16) };
   } else if (dragging) { clearInterval(dragging.timer); dragging = null; const { x, y } = pet.getBounds(); settings.update({ position: { x, y } }); }
 });
-on('open-settings', openPrefs);
+on('open-settings', () => openPrefs());
 on('leave', (asked) => leave(asked));
 on('view', (v) => { if (roomClients && v && typeof v === 'object') room.send({ mood: String(v.mood), text: v.text == null ? null : String(v.text).slice(0, 400), talking: Boolean(v.talking), amp: Number(v.amp) || 0, level: Number(v.level) || 0, item: String(v.item) }); });
 on('open-dashboard', () => openUrl('https://developer.spotify.com/dashboard'));
 handle('status', status);
 handle('save', change);
+handle('reminders', (what, key) => {
+  const t = timers.list.find((x) => keyOf(x) === key);
+  if (what === 'remove' && t) { removed.set(key, t); timers.remove([t]); }
+  if (what === 'undo' && removed.has(key)) { const r = removed.get(key); removed.delete(key); if (r.at > Date.now()) timers.addAt(r.at, r.label, r.reminder); }
+  return reminders();
+});
 handle('can-listen', async () => {
   if (speech.installed() && voice.installed()) { getReady(); return true; }
   return ensureSpeech();
