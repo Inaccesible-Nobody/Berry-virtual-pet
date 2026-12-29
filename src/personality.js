@@ -6,6 +6,24 @@ const LINES = {
   who: ["I'm {name}. I do the clicking so you don't have to."],
   help: ['I open and close apps, open sites, google your questions, play Spotify, draft WhatsApps, set timers, change volume, take screenshots and lock the PC.'],
   sleep: ['Finally. Wake me if something explodes.', 'Goodnight. Do not poke me.'],
+  // Said before doing the job, when you keep calling.
+  nagged: ["I'd rather listen to a song than you. But fine, I'll do it.", "You again? I was enjoying the silence. But fine, I'll do it.", "I'm starting to think you just like my voice. Fine, I'll do it.", "This is a lot of calls for someone with two working hands. Fine, I'll do it.", "I had plans, you know. They were juice. But fine, I'll do it."],
+  // Bickering
+  kidding: ["Sure you were. My feelings weren't.", 'Hilarious. Warn me next time so I can laugh.', "That was a joke? I've seen funnier error messages."],
+  sorry: ['Apology accepted. It will cost you one juice.', "Hm. Say it like you mean it.", "I'll think about it. I've thought about it. No."],
+  threat: ["Go on then. Who'll find your apps? You?", "You wouldn't. You named me.", "Try it. I know where your screenshots are."],
+  sweet: ['I know. Keep going.', "Stop it. Actually, don't.", 'What do you want? You only talk like that when you want something.'],
+  mad: ["I'm not mad. This is my face.", "I'm not rude, I'm efficient.", "Try being called every ten minutes and see how you turn out."],
+  doJob: ['I am working. This is what it looks like.', "I'm a penguin. My job is standing.", "Say please, and I'll consider considering it."],
+  better: ["Keep telling yourself that. I'll hold your trophy.", "You needed a penguin to open Chrome.", 'In a fish-eating contest? Let\'s see it.'],
+  liar: ['Wrong. But said with confidence, I respect that.', "I don't lie. I decorate.", 'Yes I do, no I don\'t, whichever one annoys you more.'],
+  prove: ["I don't perform for free.", "I would, but then you'd feel bad.", 'Bold. Sit down first.'],
+  whatever: ['That is what people say when they are losing.', "Great talk. You're exhausting.", 'Noted, and ignored.'],
+  really: ['Yes, really.', "Don't look at me like that.", 'Did I stutter?'],
+  doing: ['Holding this whole desktop together. You?', 'Nothing. And I was doing it beautifully.', "Judging your open tabs."],
+  comeback: ['Says the one arguing with a penguin.', "I'd explain, but I left my crayons in my room.", 'Oh, are we doing this? Fine, go on.', "That's cute. Next.", 'I heard you. I just chose not to be affected.', 'You practiced that one, didn\'t you?', "I've had better arguments with the Recycle Bin.", 'Big words from someone with that many unread emails.'],
+  argueDone: ["Okay, enough. I win, and I'm going back to my juice.", "I'm done arguing. Some of us have standing around to do."],
+  lastWord: ["Nothing? I'll take that as a win.", 'Silence. I accept your surrender.', "That's what I thought."],
   myRoom: ["It's my room. Stay away!"],
   woken: ["What? Can't you watch me taking a little break from you?"],
   shutup: ['Fine. Your loss.', 'Wow. Okay.'],
@@ -74,9 +92,12 @@ const POLITE = { hello: 'Hello!', howareyou: "I'm well, thank you.", thanks: "Yo
   timerDone: "Time's up!", break: "You've been working for {n}. How about a short break?", overload: "That's quite a lot at once.", insulted: "Sorry you feel that way.", waReady: 'Your message to {what} is ready to send.', who: "I'm {name}, your desktop helper." };
 const TAILED = new Set(['open', 'youtube', 'google', 'volume', 'screenshot', 'waOpen']);
 
+const last = {};
 function say(key, vars = {}, level = 2, random = Math.random) {
   const list = level === 0 && POLITE[key] ? [POLITE[key]] : LINES[key];
   let line = list[Math.floor(random() * list.length)];
+  if (line === last[key] && list.length > 1) line = list[(list.indexOf(line) + 1) % list.length]; // never the same joke twice in a row
+  last[key] = line;
   const chance = [0, 0, 0.12, 0.35][level];
   if (TAILED.has(key) && random() < chance) line += ' ' + TAILS[Math.floor(random() * TAILS.length)];
   return line.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));

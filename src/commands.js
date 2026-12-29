@@ -90,6 +90,9 @@ function parseMessage(t, contacts) {
   return null;
 }
 
+// "Close Spotify, I'm done with it" is about Spotify, not about being done.
+const dropReason = (s) => s.replace(/[,.;]\s*(?:i|i'm|i've|im|it|it's|because|cause|cuz|you|we|that|that's|this|my)\b.*$/i, '').replace(/\s+(?:because|cause|cuz|since i|as i)\b.*$/i, '');
+
 function parse(text, { name = '', contacts = [], routines = [] } = {}) {
   const t = clean(text, name);
   const p = plain(t);
@@ -168,7 +171,7 @@ function parse(text, { name = '', contacts = [], routines = [] } = {}) {
 
   // Close an app
   if (p !== 'shut down' && (m = t.match(/^(?:close|quit|exit|kill|shut(?: down)?|end)\b\s*(.*)$/i)) && !/^(?:(?:the|my|this) )?(?:pc|computer|laptop|system|windows|down)?$/i.test(m[1] || 'app')) {
-    const target = (m[1] || '').replace(/[,\s]+(?:if|when|in case)\s+(?:it|its|it's|it is|they|they're|they are|that|that's)\b.*$/i, '').replace(/^(?:down|out of|out)\s+/i, '').replace(/^(?:the|my)\s+/i, '')
+    const target = dropReason(m[1] || '').replace(/[,\s]+(?:if|when|in case)\s+(?:it|its|it's|it is|they|they're|they are|that|that's)\b.*$/i, '').replace(/^(?:down|out of|out)\s+/i, '').replace(/^(?:the|my)\s+/i, '')
       .replace(/\s+(?:app|application|window|windows|program)$/i, '').replace(/\bsp[aeo]t[a-z]*f[a-z]*/i, 'Spotify');
     if (/^(everything|all|all of (them|it)|all (the |my )?(apps|windows|programs))$/i.test(target)) return { intent: 'notyet' };
     if (name && [plain(name), 'yourself'].includes(plain(target))) return { intent: 'chat.leave' };
@@ -185,7 +188,7 @@ function parse(text, { name = '', contacts = [], routines = [] } = {}) {
   // Open things
   if ((m = t.match(/^(?:open|launch|start|run|bring up|pull up|go to|show me)(?:\s+up)?\s+(.+)$/i))) {
     const background = /\s+(?:in|on) (?:the )?background$|\s+minimi[sz]ed$|\s+quietly$/i;
-    const target = m[1].replace(background, '').replace(/^(?:the|my)\s+/i, '').replace(/\s+(?:app|application|website|site)$/i, '');
+    const target = dropReason(m[1]).replace(background, '').replace(/^(?:the|my)\s+/i, '').replace(/\s+(?:app|application|website|site)$/i, '');
     return { intent: 'open', target, background: background.test(m[1]) };
   }
 
@@ -222,6 +225,38 @@ function parse(text, { name = '', contacts = [], routines = [] } = {}) {
   return { intent: 'unknown', text: t };
 }
 
+// ---- casual sentences ----
+const isJob = (c) => !/^(silence|unknown|react|question|notyet|serious)$/.test(c.intent) && (!c.intent.startsWith('chat.') || /^chat\.(leave|sleep|shutup|time|date|roast|joke)$/.test(c.intent));
+const STARTS = /\b(?:open|launch|close|quit|play|pause|resume|skip|search|google|look up|set (?:a|an|the)|remind me|mute|unmute|volume|turn (?:it|the)|take a|lock|go away|go to (?:sleep|bed)|get (?:out|off|lost)|leave|hide|shut up|be quiet)\b/gi;
+// Only words that lead into an order count, so "I need to leave" is not one but "I was kidding just leave" is.
+const LEADS = /\b(?:you to|(?:can|could|would|will) you|please|and|then|now|just|kidding|joking|ok|okay|fine|so|but|sorry|lets|alright|well|serious|seriously|anyway|actually|already|bro|dude|man|buddy|berry|whatever|ugh|hey|listen|look|yeah|yes|no|nah)$/;
+const REFUSED = /\b(?:dont|do not|didnt|never|not|wont|cant)(?: (?:want|need|ask|asked|tell|told|like|have))?(?: you)?(?: to| just)?$/;
+
+// Like parse(), but also finds an order buried in chatter: "I was kidding, go away".
+function understand(text, ctx = {}) {
+  const whole = parse(text, ctx);
+  if (whole.intent !== 'unknown' && whole.intent !== 'react') return whole;
+  const t = clean(text, ctx.name), parts = t.split(/[,.!?;]+\s+|\s+-+\s+/).filter(Boolean);
+  const tries = parts.length > 1 ? [...parts.slice(1).map((_, i) => parts.slice(i + 1).join(', ')), ...parts] : [];
+  for (const s of tries) { const c = parse(s, ctx); if (isJob(c)) return c; }
+  for (const m of t.matchAll(STARTS)) {
+    const before = plain(t.slice(0, m.index)); if (!before || !LEADS.test(before) || REFUSED.test(before)) continue;
+    const c = parse(t.slice(m.index), ctx); if (isJob(c)) return c;
+  }
+  return whole;
+}
+
+// What kind of remark this is, for the comeback. Null means it was probably a command Berry did not get.
+const REMARKS = [
+  ['kidding', /\b(kidding|joking|just a joke|messing with you|jk)\b/], ['sorry', /\b(sorry|apologi[sz]e|my bad|forgive me)\b/],
+  ['threat', /\b(delete|uninstall|replace|remove|sell|kill|destroy|get rid of|cook|eat) you\b|\byoure (gone|out)\b/], ['sweet', /\b(love|like|missed|miss|adore) you\b|\byou( are|re)? (so |very |really |the |pretty |actually )*(cute|funny|smart|best|awesome|amazing|sweet|cool|adorable|nice|great)\b|\bgood (boy|bird|penguin)\b/],
+  ['mad', /\b(are|why are) you (so |being )?(mad|angry|upset|rude|mean|grumpy|moody|like this)\b/], ['doJob', /\b(do your (job|work)|do something|work for once|youre supposed to|you have to|you should|just do it|listen to me|do as i say)\b/],
+  ['better', /\b(better|smarter|funnier|cooler|faster) than you\b|\bi win\b|\bi won this\b/], ['liar', /\b(liar|lying|you lie|thats not true|not true|wrong|no you (dont|didnt|arent|cant|wont)|yes you (do|did|are|can|will))\b/],
+  ['prove', /\b(prove it|show me then|i dare you|make me|try me)\b/], ['whatever', /^(whatever|ok(ay)? then|if you say so|sure|fine|right|yeah right|so what|who cares|i dont care)\b/],
+  ['really', /^(really|seriously|excuse me|what|huh|wow|oh|come on|are you serious|are you kidding( me)?|how dare you)\b/], ['doing', /\bwhat are you (doing|up to)\b|\bwhere (are|were) you\b/],
+];
+function remark(text) { const p = plain(text); const hit = REMARKS.find(([, re]) => re.test(p)); return hit ? hit[0] : /\b(you|youre|your|yourself|penguin)\b/.test(p) ? 'comeback' : null; }
+
 // ---- fuzzy name matching (apps and contacts) ----
 function distance(a, b) {
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);
@@ -252,4 +287,4 @@ function bestMatch(query, items, key = (x) => x, min = 0.74) {
   return best && { item: best, score: top };
 }
 
-module.exports = { parse, parseDuration, yesNo, isCancel, clean, plain, bestMatch, score };
+module.exports = { parse, understand, remark, parseDuration, yesNo, isCancel, clean, plain, bestMatch, score };

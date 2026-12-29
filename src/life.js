@@ -15,6 +15,12 @@ class Life {
     if ((this.untilWalkOff -= seconds) <= 0) { this.plan(); this.emit('walkoff'); }
   }
   pickItem() { const r = this.random(); return !this.settings.data.vices || r < 0.6 ? 'juice' : r < 0.82 ? 'beer' : 'smoke'; }
+  // True once you have called four or five times within 45 minutes. Then the count starts over.
+  nagged(now = Date.now()) {
+    this.calls = (this.calls || []).filter((t) => now - t < 45 * 60000); this.calls.push(now); this.patience ??= this.random() < 0.5 ? 4 : 5;
+    if (this.calls.length < this.patience) return false;
+    this.calls = []; this.patience = null; return true;
+  }
   // True when you have piled on four or more jobs within a minute and a half.
   tooMuch(now = Date.now()) {
     this.recent = this.recent.filter((t) => now - t < 90000); this.recent.push(now);

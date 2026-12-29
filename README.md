@@ -29,6 +29,8 @@ A sarcastic penguin for your Windows desktop. It sips mango juice, does what you
 | "Volume 40", "mute", "take a screenshot", "lock my PC" | PC controls |
 | "I have so much work", "we got the client", "you're fired" | Berry reacts |
 | "Leave", "go away", "hide", "get off my screen" | Berry walks off and stays hidden until you press Ctrl+Alt+B |
+| "I was kidding, go away", "ugh, fine, open Figma" | Finds the order inside the sentence |
+| "You're useless", "I'm smarter than you" | Argues back, and listens for your answer |
 | "Roast me" | You asked for it |
 
 ## Berry's Loft, the live wallpaper

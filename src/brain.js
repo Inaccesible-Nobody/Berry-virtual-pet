@@ -1,4 +1,4 @@
-const { parse, parseDuration, yesNo, isCancel, clean, bestMatch } = require('./commands');
+const { understand, remark, parseDuration, yesNo, isCancel, clean, bestMatch } = require('./commands');
 const { say } = require('./personality');
 
 const duration = (s) => {
@@ -10,14 +10,15 @@ const pretty = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 // Decides what to do with a sentence, remembers a question it asked, and builds the reply.
 // `actions` does the real work, so tests can pass in a fake one.
 class Brain {
-  constructor({ settings, actions }) { this.settings = settings; this.actions = actions; this.pending = null; this.misses = 0; }
+  constructor({ settings, actions }) { this.settings = settings; this.actions = actions; this.pending = null; this.misses = 0; this.arguing = 0; }
   get cfg() { return this.settings.data; }
   line(key, vars = {}) { return say(key, { name: this.cfg.name, ...vars }, this.cfg.roastLevel); }
   reply(key, mood = 'happy', vars) { return { text: this.line(key, vars), mood, listen: false }; }
   ask(key, vars, handler) { this.pending = handler; return { text: this.line(key, vars), mood: 'confused', listen: true }; }
 
   async handle(text) {
-    const pending = this.pending;
+    const pending = this.pending, arguing = this.arguing;
+    this.arguing = 0;
     this.pending = null;
     try {
       if (pending) {
@@ -26,11 +27,17 @@ class Brain {
         const r = await pending(clean(text, this.cfg.name));
         if (r) { this.misses = 0; return r; }
       }
-      const cmd = parse(text, this.cfg);
+      const cmd = understand(text, this.cfg);
+      if (arguing && cmd.intent === 'silence') return this.reply('lastWord', 'happy');
+      if (['unknown', 'react'].includes(cmd.intent) && this.cfg.roastLevel > 0) {
+        const key = cmd.intent === 'react' ? (['insulted', 'fired'].includes(cmd.key) ? cmd.key : null) : remark(text) || (arguing ? 'comeback' : null);
+        if (key) return this.bicker(key, arguing + 1);
+      }
       if (cmd.intent !== 'unknown') this.misses = 0;
       const r = await this.run(cmd);
       // Piling on jobs gets a reaction, but never in place of a question.
       if (this.life && !/^(chat|react|serious|cancel|silence|unknown)/.test(cmd.intent) && this.life.tooMuch() && !r.listen) { r.text += ' ' + this.line('overload'); r.mood = 'shocked'; }
+      else if (this.life && !pending && !arguing && this.cfg.roastLevel > 0 && !/^(chat|react|serious|cancel|silence|unknown|notyet)/.test(cmd.intent) && this.life.nagged() && !r.listen) r.text = this.line('nagged') + ' ' + r.text;
       return r;
     } catch (e) {
       console.error('[brain]', e);
@@ -85,6 +92,12 @@ class Brain {
         if (++this.misses >= 2) { this.misses = 0; return this.reply('giveup', 'annoyed'); }
         return { text: this.line('unknown', { text: c.text }), mood: 'confused', listen: true };
     }
+  }
+
+  // Argues back and keeps listening for your answer, for a few rounds. Any command still works in between.
+  bicker(key, round) {
+    const over = round >= 5, r = this.reply(over ? 'argueDone' : key, key === 'sweet' || key === 'better' ? 'happy' : key === 'really' || key === 'fired' || key === 'threat' ? 'shocked' : 'annoyed');
+    this.arguing = over ? 0 : round; this.misses = 0; r.listen = !over; return r;
   }
 
   async open(c) {

@@ -8,7 +8,7 @@ const VOICES = [
   ['bm_george', 'George: posh and unimpressed (British)'], ['bm_fable', 'Fable: storyteller (British)'], ['bm_lewis', 'Lewis: gravelly (British)'],
   ['af_heart', 'Heart: friendly (American)'], ['af_bella', 'Bella: confident (American)'], ['bf_emma', 'Emma: crisp (British)'],
 ];
-const KEEP = 300;
+const KEEP = 500;
 
 // Remembers recordings, so a line Berry has said before plays instantly.
 class Voice extends ModelProcess {
