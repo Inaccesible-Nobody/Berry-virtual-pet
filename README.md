@@ -19,6 +19,7 @@ A sarcastic penguin for your Windows desktop. It sips mango juice, does what you
 |---|---|
 | "Let's get the work mode on" | Opens everything in your Work mode routine |
 | "Open Figma", "open Chrome in the background" | Opens an app or site |
+| "Close Spotify", "close Chrome and Figma" | Closes the app. If you have unsaved work, the app still asks you first |
 | "Play Blinding Lights by The Weeknd", "pause", "next song" | Controls Spotify |
 | "Who is Virat Kohli?", "how tall is Mount Everest?" | Opens the Google results |
 | "Search for cheap flights to Goa" | Opens Google results |

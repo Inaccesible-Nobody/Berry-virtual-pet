@@ -24,6 +24,28 @@ public static class PetWin {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
   public static string Front() { IntPtr h = GetForegroundWindow(); var s = new System.Text.StringBuilder(256); GetClassName(h, s, 256); uint p; GetWindowThreadProcessId(h, out p); return p + " " + s; }
+  delegate bool EnumProc(IntPtr h, IntPtr p);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr p);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint c);
+  [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
+  [DllImport("user32.dll", SetLastError = true)] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int n);
+  // The windows you would see on the taskbar, as "handle|process id|class|title".
+  public static string[] Windows() {
+    var list = new System.Collections.Generic.List<string>();
+    EnumWindows(delegate(IntPtr h, IntPtr x) {
+      int cloaked = 0; DwmGetWindowAttribute(h, 14, out cloaked, 4);
+      if (!IsWindowVisible(h) || cloaked != 0 || GetWindow(h, 4) != IntPtr.Zero || (GetWindowLong(h, -20) & 0x80) != 0) return true;
+      var t = new System.Text.StringBuilder(512); GetWindowText(h, t, 512); if (t.Length == 0) return true;
+      var c = new System.Text.StringBuilder(256); GetClassName(h, c, 256); uint p; GetWindowThreadProcessId(h, out p);
+      list.Add(h.ToInt64() + "|" + p + "|" + c.ToString().Replace("|", " ") + "|" + t); return true;
+    }, IntPtr.Zero);
+    return list.ToArray();
+  }
+  // Same as pressing the X, so an app can still ask about unsaved work.
+  public static bool CloseWindow(long h) { return PostMessage(new IntPtr(h), 0x10, IntPtr.Zero, IntPtr.Zero); }
   static IAudioEndpointVolume Vol() {
     IMMDevice d; Marshal.ThrowExceptionForHR(((IMMDeviceEnumerator)(new MMDeviceEnumerator())).GetDefaultAudioEndpoint(0, 1, out d));
     Guid id = typeof(IAudioEndpointVolume).GUID; object o; Marshal.ThrowExceptionForHR(d.Activate(ref id, 23, IntPtr.Zero, out o));
@@ -52,6 +74,20 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         $id = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b64))
         Start-Process -FilePath "shell:AppsFolder\$id" -WindowStyle $(if ($style -eq 'min') { 'Minimized' } else { 'Normal' }); 1
       }
+      'windows' {
+        $info = @{}
+        ,@([PetWin]::Windows() | ForEach-Object {
+          $h, $id, $class, $title = $_ -split '\|', 4
+          if (-not $info.ContainsKey($id)) {
+            $q = Get-Process -Id $id -ErrorAction SilentlyContinue; $v = $null; try { $v = $q.MainModule.FileVersionInfo } catch {}
+            $info[$id] = @("$($q.ProcessName)", "$($v.FileDescription)", "$($v.ProductName)")
+          }
+          @{ h = $h; pid = [int]$id; class = $class; title = $title; names = $info[$id] }
+        })
+      }
+      'close' { @($arg -split ' ' | Where-Object { [PetWin]::CloseWindow([long]$_) }).Count }
+      # Spotify can hide in the tray and keep playing. It never holds unsaved work, so it is the only app that is ended outright.
+      'endspotify' { $q = @(Get-Process Spotify -ErrorAction SilentlyContinue | Where-Object { -not $_.HasExited }); $q | Stop-Process -Force -ErrorAction SilentlyContinue; if ($q) { $q | Wait-Process -Timeout 3 -ErrorAction SilentlyContinue }; $q.Count }
       default { throw "Unknown command $verb" }
     }
     [Console]::Out.WriteLine((ConvertTo-Json @{ ok = $true; value = $r } -Compress -Depth 4))

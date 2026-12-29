@@ -49,7 +49,7 @@ function start() {
   const dir = app.getPath('userData');
   settings = new Settings(dir);
   helper = new WinHelper();
-  if (DRY) { const real = helper.send.bind(helper); helper.send = (l) => l === 'front' ? Promise.resolve(fs.existsSync(path.join(dir, 'at-desktop')) ? '1 Progman' : '1 SomeApp') : (/^(apps|get)/.test(l) ? real(l) : (console.log('[dry] helper', l), Promise.resolve(40))); }
+  if (DRY) { const real = helper.send.bind(helper); helper.send = (l) => l === 'front' ? Promise.resolve(fs.existsSync(path.join(dir, 'at-desktop')) ? '1 Progman' : '1 SomeApp') : (/^(apps|get|windows)/.test(l) ? real(l) : (console.log('[dry] helper', l), Promise.resolve(40))); }
   const models = app.isPackaged ? path.join(dir, 'models') : path.join(__dirname, '..', 'models');
   speech = new Speech(models);
   voice = new Voice(models, path.join(dir, 'voice-cache'));

@@ -162,6 +162,15 @@ function parse(text, { name = '', contacts = [], routines = [] } = {}) {
     return { intent: 'music.play', query: q, kind };
   }
 
+  // Close an app
+  if (p !== 'shut down' && (m = t.match(/^(?:close|quit|exit|kill|shut(?: down)?|end)\b\s*(.*)$/i)) && !/^(?:(?:the|my|this) )?(?:pc|computer|laptop|system|windows|down)?$/i.test(m[1] || 'app')) {
+    const target = (m[1] || '').replace(/[,\s]+(?:if|when|in case)\s+(?:it|its|it's|it is|they|they're|they are|that|that's)\b.*$/i, '').replace(/^(?:down|out of|out)\s+/i, '').replace(/^(?:the|my)\s+/i, '')
+      .replace(/\s+(?:app|application|window|windows|program)$/i, '').replace(/\bsp[aeo]t[a-z]*f[a-z]*/i, 'Spotify');
+    if (/^(everything|all|all of (them|it)|all (the |my )?(apps|windows|programs))$/i.test(target)) return { intent: 'notyet' };
+    if (name && [plain(name), 'yourself'].includes(plain(target))) return { intent: 'chat.leave' };
+    return { intent: 'close', target: /^(it|this|that|app|window)?$/i.test(target) ? null : target };
+  }
+
   // PC
   if (/\b(take|grab|capture)\b.*\b(screenshot|screen shot|screen)\b/.test(p) || /^screen ?shot$/.test(p)) return { intent: 'screenshot' };
   if (/^lock( (the|my|this))?( (pc|computer|laptop|screen|system|it))?$/.test(p)) return { intent: 'lock' };

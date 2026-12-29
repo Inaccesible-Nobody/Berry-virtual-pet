@@ -52,6 +52,30 @@ class Actions {
     }
     return { opened, missing };
   }
+  // Presses the X on every window of an app. Returns what closed, what wasn't open, and what is still open (usually asking about unsaved work).
+  async close(target) {
+    const list = async () => (await this.helper.send('windows') || []).filter((w) => w.pid !== process.pid && (w.names[0] !== 'explorer' || w.class === 'CabinetWClass'));
+    const namesOf = (w) => (w.names[0] === 'ApplicationFrameHost' ? [w.title] : w.names[0] === 'explorer' ? ['File Explorer'] : w.names.map((n) => n.replace(/\.root$/i, '')).filter((n) => n && !/operating system$/i.test(n)));
+    const find = (name, windows) => {
+      const all = windows.flatMap((w) => namesOf(w).map((n) => ({ n, w }))), hit = bestMatch(ALIASES[plain(name)] || name, all, (x) => x.n, 0.84);
+      return hit && { label: hit.item.n, windows: windows.filter((w) => namesOf(w).includes(hit.item.n)) };
+    };
+    let open = await list();
+    const parts = /,|\band\b/i.test(target) && !find(target, open) ? target.split(/\s*,\s*(?:and\s+)?|\s+and\s+/i).filter(Boolean) : [target];
+    const closed = [], missing = [], stuck = [], waiting = [];
+    for (const p of parts.map((x) => x.replace(/^(?:close|the|my)\s+/i, ''))) {
+      const app = find(p, open), spotify = plain(p) === 'spotify';
+      if (app) await this.helper.send('close ' + app.windows.map((w) => w.h).join(' '));
+      if (spotify) { if (app) await new Promise((r) => setTimeout(r, 800)); (await this.helper.send('endspotify')) || app ? closed.push('Spotify') : missing.push('Spotify'); } else if (app) waiting.push(app); else missing.push(p);
+    }
+    for (let i = 0; waiting.length && i < 6; i++) {
+      await new Promise((r) => setTimeout(r, 400));
+      const left = new Set((await list()).map((w) => w.h));
+      for (const app of [...waiting]) if (!app.windows.some((w) => left.has(w.h))) { closed.push(app.label); waiting.splice(waiting.indexOf(app), 1); }
+    }
+    stuck.push(...waiting.map((x) => x.label));
+    return { closed, missing, stuck, sites: missing.filter((x) => SITES[plain(x)] && plain(x) !== 'spotify') };
+  }
   async runRoutine(r) {
     const missing = [];
     for (const step of r.steps) {

@@ -53,6 +53,7 @@ class Brain {
         return out;
       }
       case 'open': return this.open(c);
+      case 'close': return c.target ? this.close(c.target) : this.ask('closeAsk', {}, (t) => this.close(t.replace(/^(?:close|the|my)\s+/i, '')));
       case 'google': await a.google(c.query); return this.reply('google', 'happy', { what: c.query });
       case 'question': await a.google(c.query); return this.reply('google', 'happy', { what: c.query[0].toLowerCase() + c.query.slice(1) });
       case 'youtube': await a.youtube(c.query); return this.reply('youtube', 'happy', { what: c.query });
@@ -97,6 +98,15 @@ class Brain {
       });
     }
     return this.reply(c.background ? 'openbg' : 'open', 'happy', { what: opened.join(' and ') });
+  }
+
+  async close(target) {
+    const { closed, missing, stuck, sites } = await this.actions.close(target), and = (l) => l.join(' and '), away = missing.filter((x) => !sites.includes(x)), out = [];
+    if (closed.length) out.push(this.line('close', { what: and(closed) }));
+    if (stuck.length) out.push(this.line('closeStuck', { what: and(stuck) }));
+    if (sites.length) out.push(this.line('closeSite', { what: and(sites) }));
+    if (away.length) out.push(this.line('closeNone', { what: pretty(and(away)), verb: away.length > 1 ? "aren't" : "isn't" }));
+    return { text: out.join(' '), mood: stuck.length || sites.length ? 'confused' : closed.length ? 'happy' : 'idle', listen: false };
   }
 
   async play(c) {
