@@ -1,0 +1,13 @@
+{
+  "timeOfDay": { "type": "dropdown", "value": 0, "text": "Time of day", "items": ["Golden hour", "Daylight", "Dusk", "Night", "Follow my clock"] },
+  "curtains": { "type": "checkbox", "value": true, "text": "Curtains open" },
+  "lamp": { "type": "checkbox", "value": false, "text": "Desk lamp" },
+  "pcOpens": { "type": "dropdown", "value": 0, "text": "Computer opens", "items": ["This PC", "Documents", "Downloads", "Desktop"] },
+  "player": { "type": "dropdown", "value": 0, "text": "Speakers open", "items": ["Spotify app", "Spotify in browser"] },
+  "notebook": { "type": "dropdown", "value": 0, "text": "Notebook opens", "items": ["Notion", "OneNote", "To Do"] },
+  "zoom": { "type": "slider", "value": 1, "min": 0.6, "max": 2.5, "step": 0.01, "text": "Zoom" },
+  "shiftX": { "type": "slider", "value": 0, "min": -30, "max": 30, "step": 1, "text": "Move left / right" },
+  "shiftY": { "type": "slider", "value": 0, "min": -30, "max": 30, "step": 1, "text": "Move down / up" },
+  "fps": { "type": "dropdown", "value": 0, "text": "Frame rate", "items": ["30 fps", "60 fps", "24 fps"] },
+  "quality": { "type": "dropdown", "value": 0, "text": "Resolution", "items": ["Standard", "High", "Low"] }
+}

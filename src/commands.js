@@ -1,0 +1,246 @@
+// Turns a spoken or typed sentence into { intent, ...details }.
+// Pure functions only, so everything here can be tested without the app.
+
+const UNITS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
+const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+
+function wordsToNumbers(text) {
+  const tens = Object.keys(TENS).join('|');
+  const units = Object.keys(UNITS).join('|');
+  return text
+    .replace(new RegExp(`\\b(${tens})[\\s-]+(${units})\\b`, 'gi'), (_, a, b) => TENS[a.toLowerCase()] + UNITS[b.toLowerCase()])
+    .replace(new RegExp(`\\b(${tens})\\b`, 'gi'), (w) => TENS[w.toLowerCase()])
+    .replace(new RegExp(`\\b(${units})\\b`, 'gi'), (w) => UNITS[w.toLowerCase()])
+    .replace(/\b(?:a|one|1) hundred\b/gi, '100');
+}
+
+function parseDuration(text) {
+  const t = wordsToNumbers(text.toLowerCase())
+    .replace(/half an hour/g, '30 minutes')
+    .replace(/(\d+) and a half (hour|minute)s?/g, (_, n, u) => `${Number(n) + 0.5} ${u}s`)
+    .replace(/\b(an?) (hour|minute|second)/g, '1 $2');
+  let total = 0;
+  for (const m of t.matchAll(/(\d+(?:\.\d+)?)[\s-]*(hours?|hrs?|minutes?|mins?|seconds?|secs?)\b/g)) {
+    total += Number(m[1]) * (m[2][0] === 'h' ? 3600 : m[2][0] === 'm' ? 60 : 1);
+  }
+  return total > 0 ? Math.round(total) : null;
+}
+
+const DURATION = /(?:for |in |after )?(?:(?:half an hour)|(?:(?:\d+(?:\.\d+)?|an?|[a-z]+(?:[\s-][a-z]+)?)(?: and a half)?[\s-]*(?:hours?|hrs?|minutes?|mins?|seconds?|secs?)))(?:(?: and)? (?:\d+|[a-z]+(?:[\s-][a-z]+)?) (?:minutes?|mins?|seconds?|secs?))?/i;
+
+const plain = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, '').replace(/\s+/g, ' ').trim();
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+function clean(text, name) {
+  let t = String(text).replace(/\[[^\]]*\]|\([^)]*\)|♪/g, ' ').replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim();
+  t = t.replace(/[.!?,;\s]+$/, '');
+  if (name) {
+    // Speech recognition may hear "Barry" for "Berry", so allow one letter of difference.
+    const m = t.match(/^(hey|hi|hello|ok|okay|yo)?[,\s]*([\p{L}\p{N}]+)([,.!]?)\s+(?=\S)/iu);
+    if (m) {
+      const exact = m[2].toLowerCase() === name.toLowerCase();
+      const near = (m[1] || m[3]) && name.length > 3 && distance(m[2].toLowerCase(), name.toLowerCase()) <= 1;
+      if (exact || near) t = t.slice(m[0].length);
+    }
+  }
+  let before;
+  do {
+    before = t;
+    t = t.replace(/^(?:hey|okay|ok|so|um+|uh+|please|now|just|can you|could you|would you|will you|i want you to|i need you to|i want to|let's|go ahead and)[,\s]+(?=\S)/i, '');
+    t = t.replace(/[,\s]+(?:please|for me|thanks|thank you)$/i, '');
+  } while (t !== before);
+  return t;
+}
+
+const yesNo = (text) => {
+  const t = plain(text);
+  if (/^(yes|yeah|yep|yup|sure|ok|okay|do it|go ahead|please do|of course|go for it|correct|right)\b/.test(t)) return true;
+  if (/^(no|nope|nah|dont|do not|cancel|stop|never ?mind|forget it)\b/.test(t)) return false;
+  return null;
+};
+const isCancel = (text) => /^(cancel|stop|never ?mind|forget it|forget about it|nothing|leave it)$/.test(plain(clean(text)));
+
+function parseMessage(t, contacts) {
+  const known = [...contacts].map((c) => c.name).filter(Boolean).sort((a, b) => b.length - a.length);
+  const result = (to, message) => ({ intent: 'whatsapp', to: to?.trim() || null, message: message?.trim() || null });
+  const trimmed = t.replace(/\s+(?:on|via|through|using|over) whats\s?app$/i, '');
+  const viaWhatsapp = trimmed !== t;
+  let m = trimmed.match(/^tell\s+(.+)$/i);
+  if (m) {
+    const c = known.find((n) => new RegExp(`^${escapeRe(n)}\\b`, 'i').test(m[1]));
+    if (!c && !viaWhatsapp) return null;
+    if (c) return result(c, m[1].slice(c.length).replace(/^[,\s]+(?:that\s+)?/i, ''));
+    const w = m[1].match(/^(\S+)\s+(?:that\s+)?(.+)$/i);
+    return w ? result(w[1], w[2]) : result(m[1]);
+  }
+  m = trimmed.match(/^(?:(?:send|write|type|draft)\s+)?(?:(?:a|an|the)\s+)?(?:(?:whats\s?app|text|new)\s+)?(?:message|text|whats\s?app|msg)\b(?:\s+(.*))?$/i);
+  if (m) {
+    let rest = (m[1] || '').replace(/^(?:message\s+)?(?:to\s+)?/i, '');
+    if (!rest) return result();
+    const s = rest.match(/^(.+?)[,:]?\s+(?:saying(?: that)?|that says|which says|and say(?: that)?|telling (?:him|her|them)(?: that)?)[,:]?\s+(.+)$/i);
+    if (s) return result(s[1], s[2]);
+    if (/^saying\s+/i.test(rest)) return result(null, rest.replace(/^saying\s+/i, ''));
+    const c = known.find((n) => new RegExp(`^${escapeRe(n)}\\b`, 'i').test(rest));
+    if (c) return result(c, rest.slice(c.length).replace(/^[,:\s]+(?:that\s+)?/i, ''));
+    return result(rest);
+  }
+  m = trimmed.match(/^send\s+(.+)\s+to\s+(.+)$/i);
+  if (m && (viaWhatsapp || known.some((n) => plain(n) === plain(m[2])))) return result(m[2], m[1]);
+  return null;
+}
+
+function parse(text, { name = '', contacts = [], routines = [] } = {}) {
+  const t = clean(text, name);
+  const p = plain(t);
+  if (!p) return { intent: 'silence' };
+
+  for (const r of routines) {
+    const phrase = plain(r.phrase || '');
+    if (phrase && ` ${p} `.includes(` ${phrase} `)) return { intent: 'routine', name: r.name || r.phrase };
+  }
+  if (isCancel(t)) return { intent: 'cancel' };
+
+  let m;
+  // Messages first: their text may contain any other command word.
+  const msg = parseMessage(t, contacts);
+  if (msg) return msg;
+  // Checked on the full sentence, and never answered with a joke.
+  if (/\b(kill myself|want to die|end my life|suicid\w*|hurt myself|self harm)\b/.test(plain(text))) return { intent: 'serious' };
+
+  // Timers and reminders
+  if (/\b(cancel|stop|clear|remove)\b.*\b(timers?|reminders?|alarm)\b/.test(p)) return { intent: 'timer.cancel' };
+  if (/\b(how (long|much time)|time left)\b.*\b(left|timer|remaining)\b/.test(p)) return { intent: 'timer.status' };
+  if ((m = t.match(/^remind me\b\s*(.*)$/i))) {
+    const d = m[1].match(DURATION);
+    const seconds = d ? parseDuration(d[0]) : null;
+    let label = m[1];
+    if (seconds) label = label.replace(d[0], ' ');
+    label = label.replace(/\s+/g, ' ').trim().replace(/^(?:to|about|that)\s+/i, '').replace(/[,\s]+$/, '');
+    return { intent: 'timer.set', seconds, label: label || null, reminder: true };
+  }
+  if (/\btimer\b/.test(p) || /^(set|start) (an? )?alarm (for|in)\b/.test(p)) return { intent: 'timer.set', seconds: parseDuration(t), label: null, reminder: false };
+
+  // YouTube
+  if ((m = t.match(/^open youtube and (?:play|search(?: for)?|find|look up)\s+(.+)$/i)) ||
+      (m = t.match(/^(?:search|look on|check)\s+youtube\s+(?:for\s+)?(.+)$/i)) ||
+      (m = t.match(/^(?:play|search(?: for)?|find|look up|show me|watch)\s+(.+?)\s+(?:on|in|from)\s+youtube$/i)) ||
+      (m = t.match(/^youtube\s+(.+)$/i))) return { intent: 'youtube', query: m[1] };
+
+  // Volume
+  if (/^(unmute|sound on|turn (the )?(sound|volume) (back )?on)\b/.test(p)) return { intent: 'volume.mute', on: false };
+  if (/^(mute|silence|shut up|be quiet|turn (the )?(sound|volume) off)\b/.test(p)) {
+    return /^(shut up|be quiet|silence)/.test(p) ? { intent: 'chat.shutup' } : { intent: 'volume.mute', on: true };
+  }
+  if (/\bvolume\b/.test(p) || /^(louder|quieter|softer|turn it (up|down))\b/.test(p)) {
+    const n = wordsToNumbers(p).match(/\b(\d{1,3})\b/);
+    const down = /\b(down|lower|decrease|reduce|quieter|softer)\b/.test(p);
+    const up = /\b(up|raise|increase|louder|higher)\b/.test(p);
+    if (/\b(max|maximum|full)\b/.test(p)) return { intent: 'volume.set', level: 100 };
+    if (/\bhalf\b/.test(p)) return { intent: 'volume.set', level: 50 };
+    if (n && (/\bto\b/.test(p) || !(up || down))) return { intent: 'volume.set', level: Math.min(100, Number(n[1])) };
+    if (up || down) return { intent: 'volume.step', by: (down ? -1 : 1) * (n ? Math.min(100, Number(n[1])) : 10) };
+    return { intent: 'volume.get' };
+  }
+
+  // Music (speech recognition often mangles "Spotify", so accept anything close)
+  if (/^(whats|what is|what|which|who is|whos) (song )?(is )?(this|playing|singing)( song| playing| this)?( right now| now)?$/.test(p) || /^whats this song/.test(p)) return { intent: 'music.what' };
+  if (/^(pause|stop|hold)( the| my)?( music| song| spotify| playback| track| playing| it)?$/.test(p) || /^stop playing/.test(p)) return { intent: 'music.pause' };
+  if (/^(next|skip)( the| this| to the next)?( song| track| one| it)?$/.test(p) || /^play (the )?next/.test(p)) return { intent: 'music.next' };
+  if (/^(previous|go back|last)( the)?( song| track| one)?$/.test(p) || /^play (the )?(previous|last) (song|track|one)/.test(p)) return { intent: 'music.previous' };
+  if (/^(resume|continue|unpause|play)( the| my| some)?( music| song| spotify| playback| track| playing| it)?$/.test(p)) return { intent: 'music.resume' };
+  if ((m = t.match(/^(?:play|put on|queue up)\s+(.+?)(?:\s+(?:on|in|from|using)\s+sp[aeo]t[a-z]*f[a-z]*)?$/i)) ||
+      (m = t.match(/^(?:open spotify and play|spotify play|search spotify for)\s+(.+)$/i))) {
+    let q = m[1];
+    if (/^(something|anything|a song|a track)$/i.test(q)) return { intent: 'music.play', query: null, kind: 'track' };
+    let kind = 'track';
+    const k = q.match(/^(?:the |my |a |an )?(playlist|album|artist|song|track)\s+(?:called |named )?(.+)$/i) || null;
+    const tail = q.match(/^(?:the |my |a |an |some )?(.+?)\s+(playlist|album)$/i);
+    if (k) { kind = k[1].toLowerCase(); q = k[2]; } else if (tail) { kind = tail[2].toLowerCase(); q = tail[1]; }
+    else if (/^(?:songs|music|something|some songs|some music) (?:by|from) /i.test(q)) { kind = 'artist'; q = q.replace(/^.*?\b(?:by|from) /i, ''); }
+    if (kind === 'song') kind = 'track';
+    return { intent: 'music.play', query: q, kind };
+  }
+
+  // PC
+  if (/\b(take|grab|capture)\b.*\b(screenshot|screen shot|screen)\b/.test(p) || /^screen ?shot$/.test(p)) return { intent: 'screenshot' };
+  if (/^lock( (the|my|this))?( (pc|computer|laptop|screen|system|it))?$/.test(p)) return { intent: 'lock' };
+  if (/^(delete|remove|erase|shut ?down|restart|reboot|format|uninstall|download|install|email|send)\b/.test(p)) return { intent: 'notyet' };
+
+  // Open things
+  if ((m = t.match(/^(?:open|launch|start|run|bring up|pull up|go to|show me)(?:\s+up)?\s+(.+)$/i))) {
+    const background = /\s+(?:in|on) (?:the )?background$|\s+minimi[sz]ed$|\s+quietly$/i;
+    const target = m[1].replace(background, '').replace(/^(?:the|my)\s+/i, '').replace(/\s+(?:app|application|website|site)$/i, '');
+    return { intent: 'open', target, background: background.test(m[1]) };
+  }
+
+  // Web search
+  if ((m = t.match(/^(?:google|search(?: (?:on )?google| (?:on )?the web| (?:on )?the internet| online| up)?(?: for)?|look up)\s+(.+)$/i))) return { intent: 'google', query: m[1].replace(/\s+(?:on|in) (?:google|the web|the internet)$|\s+online$/i, '') };
+  // Questions. Anything about Berry itself, the clock or the calendar is small talk, handled below.
+  const local = /\b(you|youre|your|yourself|what the hell|whats up|commands)\b/.test(p) || /\bwhat(s| is)? (the |todays |is )?(time|date|day)( is it)?( now| right now| today)?$/.test(p);
+  if (!local && ((m = t.match(/^tell me about\s+(.+)$/i)) || /^(who|whos|whom|whose|what|whats|when|whens|where|wheres|why|how|hows|which|is|are|was|were|does|did|will|has|do (?:i|we|they|people)) \S+/.test(p))) {
+    const s = m || t.match(/^(?:who(?:'s| is| was| are| were)|what(?:'s| is| was| are| were))\s+(.+)$/i);
+    const live = /\b(time|weather|temperature|price|cost|score|news|latest|today|tonight|tomorrow|now|current|near|my)\b/.test(p);
+    // "Who is the president of France" wants a name, and an encyclopedia page would only describe the job.
+    const subject = s && !live && !/^who\b.*?\bthe\b/i.test(t) ? s[1].replace(/^(?:a|an|the)\s+/i, '') : null;
+    return { intent: 'question', query: t, subject };
+  }
+
+  // Small talk and reactions
+  if (/^(go away|get lost|take (a|your) (break|rest)|go (and )?(rest|take a break|get some rest)|you can (go|rest)( now)?|leave( me alone)?|bye|goodbye|see you)\b/.test(p)) return { intent: 'chat.leave' };
+  if (/\b(youre|you are) fired\b/.test(p)) return { intent: 'react', key: 'fired', mood: 'shocked' };
+  if (/\b(you suck|hate you|shame on you)\b|\b(youre|you are|you) (so |such an? |an? |really )*(stupid|idiot|useless|dumb|ugly|annoying|fat|lazy|trash|slow)\b/.test(p)) return { intent: 'react', key: 'insulted', mood: 'annoyed' };
+  if (/\bdeadlines?\b|\b(a lot of|lots of|so much|so many|too much|too many|tons of|loads of) (work|tasks|things|stuff|projects|meetings)\b/.test(p)) return { intent: 'react', key: 'workload', mood: 'shocked' };
+  if (/\b(i got|we got|i won|we won|i finished|we finished|i passed|im done with|i completed|we closed)\b/.test(p)) return { intent: 'react', key: 'win', mood: 'happy' };
+  if (/\b(tired|exhausted|sleepy|burnt out|burned out)\b/.test(p)) return { intent: 'react', key: 'tired', mood: 'sleeping' };
+  if (/\b(im|i am|feeling|feel) (so |really |very |a bit |kind of )*(sad|stressed|depressed|lonely|anxious|down|upset|overwhelmed)\b/.test(p)) return { intent: 'react', key: 'sad', mood: 'idle' };
+  if (/\bbored\b/.test(p)) return { intent: 'react', key: 'bored', mood: 'annoyed' };
+  if (/\b(guess what|no way|oh my god|omg|what the hell|holy)\b/.test(p)) return { intent: 'react', key: 'gasp', mood: 'shocked' };
+  if (/\b(cheers|have a (beer|drink)|beer)\b/.test(p)) return { intent: 'react', key: 'beer', mood: 'idle', item: 'beer' };
+  if (/\b(smoke|cigarette)\b/.test(p)) return { intent: 'react', key: 'smoke', mood: 'idle', item: 'smoke' };
+  if (/\b(juice|frooti|mango)\b/.test(p)) return { intent: 'react', key: 'juice', mood: 'idle', item: 'juice' };
+  if (/\b(what can you do|help|what are your commands)\b/.test(p)) return { intent: 'chat.help' };
+  if (/\bwhat(s| is)? (the )?time\b|\bwhat time\b/.test(p)) return { intent: 'chat.time' };
+  if (/\bwhat(s| is)? (the |todays )?(date|day)\b|\bwhat day\b/.test(p)) return { intent: 'chat.date' };
+  if (/\broast\b|\binsult me\b/.test(p)) return { intent: 'chat.roast' };
+  if (/\bjoke\b|\bmake me laugh\b/.test(p)) return { intent: 'chat.joke' };
+  if (/\b(who are you|your name|what are you)\b/.test(p)) return { intent: 'chat.who' };
+  if (/\bhow are you\b|\bhow you doing\b|\bwhats up\b/.test(p)) return { intent: 'chat.howareyou' };
+  if (/\b(thanks|thank you|good job|nice one|well done|love you)\b/.test(p)) return { intent: 'chat.thanks' };
+  if (/^(go to sleep|sleep|good ?night|take a nap|nap time)\b/.test(p)) return { intent: 'chat.sleep' };
+  if (/^(hi|hello|hey|yo|good (morning|afternoon|evening))\b/.test(p)) return { intent: 'chat.hello' };
+  if (name && p === plain(name)) return { intent: 'chat.hello' };
+  return { intent: 'unknown', text: t };
+}
+
+// ---- fuzzy name matching (apps and contacts) ----
+function distance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+
+function score(query, candidate) {
+  const q = plain(query), c = plain(candidate);
+  if (!q || !c) return 0;
+  if (q === c || q.replace(/ /g, '') === c.replace(/ /g, '')) return 1;
+  const cw = c.split(' '), qw = q.split(' ');
+  if (q.length > 2 && qw.every((w) => cw.includes(w))) return 0.9 - Math.min(0.1, (cw.length - qw.length) * 0.02);
+  if (q.length > 3 && c.startsWith(q)) return 0.8;
+  return (1 - distance(q, c) / Math.max(q.length, c.length)) * 0.95;
+}
+
+function bestMatch(query, items, key = (x) => x, min = 0.74) {
+  let best = null, top = min;
+  for (const item of items) {
+    const s = score(query, key(item));
+    if (s > top || (s === top && best && key(item).length < key(best).length)) { best = item; top = s; }
+  }
+  return best && { item: best, score: top };
+}
+
+module.exports = { parse, parseDuration, yesNo, isCancel, clean, plain, bestMatch, score };

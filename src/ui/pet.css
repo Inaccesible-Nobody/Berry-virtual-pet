@@ -1,0 +1,14 @@
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; background: transparent; user-select: none; }
+body { font: 500 13px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+.hit { cursor: pointer; }
+/* --tall is the height of the creature in pixels, set by pet.js */
+#stack { position: absolute; inset: auto 0 calc(var(--tall, 80px) + 14px); padding: 0 14px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+#bubble { max-width: 250px; max-height: 170px; overflow: hidden; padding: 9px 13px; border-radius: 15px 15px 15px 5px; background: #211a2b; color: #f7f0fb; box-shadow: 0 3px 10px #0006; animation: pop .22s cubic-bezier(.2, 1.4, .5, 1); overflow-wrap: anywhere; }
+@keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.94); } }
+#typebox { width: 250px; }
+#typed { width: 100%; padding: 9px 13px; border: 2px solid #d93a86; border-radius: 13px; background: #211a2b; color: #fff; font: inherit; outline: none; user-select: text; }
+#typed::placeholder { color: #a99db6; }
+#goo { position: absolute; left: 0; bottom: 0; pointer-events: none; }
+#body { position: absolute; left: 50%; bottom: 6px; width: calc(var(--tall, 80px) * .85); height: var(--tall, 80px); transform: translateX(-50%); border-radius: 45%; }

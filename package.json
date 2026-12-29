@@ -1,0 +1,25 @@
+{
+  "name": "desktop-pet",
+  "version": "0.1.0",
+  "description": "A sarcastic voice-controlled penguin that lives on your Windows desktop",
+  "main": "src/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "room": "node room/build.js"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.4.0",
+    "kokoro-js": "^1.2.1"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "three": "^0.188.0"
+  },
+  "overrides": {
+    "kokoro-js": {
+      "@huggingface/transformers": "$@huggingface/transformers"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Berry's Loft</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#c99478;user-select:none;font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;opacity:0;transition:opacity 1s ease}canvas#c.ready{opacity:1}
+#tip,#bubble{position:fixed;left:0;top:0;pointer-events:none;opacity:0;transition:opacity .15s}
+#tip{max-width:340px;padding:6px 11px 7px;border-radius:7px;background:#1c1411e6;color:#f6ead8;font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bubble{max-width:290px;padding:10px 14px;border-radius:16px 16px 16px 5px;background:#211a2b;color:#f7f0fb;font-weight:500;font-size:15px;line-height:1.4;box-shadow:0 3px 12px #0007}
+#tip.on,#bubble.on{opacity:1}
+</style></head>
+<body><canvas id="c"></canvas><div id="tip" role="status"></div><div id="bubble"></div><script src="link.js"></script><script src="room.js"></script></body></html>

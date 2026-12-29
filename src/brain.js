@@ -1,0 +1,140 @@
+const { parse, parseDuration, yesNo, isCancel, clean, bestMatch } = require('./commands');
+const { say } = require('./personality');
+
+const duration = (s) => {
+  const part = (n, u) => (n ? `${n} ${u}${n === 1 ? '' : 's'}` : '');
+  return [part(Math.floor(s / 3600), 'hour'), part(Math.floor((s % 3600) / 60), 'minute'), part(Math.round(s % 60), 'second')].filter(Boolean).join(' ');
+};
+const pretty = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// Decides what to do with a sentence, remembers a question it asked, and builds the reply.
+// `actions` does the real work, so tests can pass in a fake one.
+class Brain {
+  constructor({ settings, actions }) { this.settings = settings; this.actions = actions; this.pending = null; this.misses = 0; }
+  get cfg() { return this.settings.data; }
+  line(key, vars = {}) { return say(key, { name: this.cfg.name, ...vars }, this.cfg.roastLevel); }
+  reply(key, mood = 'happy', vars) { return { text: this.line(key, vars), mood, listen: false }; }
+  ask(key, vars, handler) { this.pending = handler; return { text: this.line(key, vars), mood: 'confused', listen: true }; }
+
+  async handle(text) {
+    const pending = this.pending;
+    this.pending = null;
+    try {
+      if (pending) {
+        if (isCancel(text)) return this.reply('cancel', 'idle');
+        if (!clean(text)) return this.reply('silence', 'annoyed');
+        const r = await pending(clean(text, this.cfg.name));
+        if (r) { this.misses = 0; return r; }
+      }
+      const cmd = parse(text, this.cfg);
+      if (cmd.intent !== 'unknown') this.misses = 0;
+      const r = await this.run(cmd);
+      // Piling on jobs gets a reaction, but never in place of a question.
+      if (this.life && !/^(chat|react|serious|cancel|silence|unknown)/.test(cmd.intent) && this.life.tooMuch() && !r.listen) { r.text += ' ' + this.line('overload'); r.mood = 'shocked'; }
+      return r;
+    } catch (e) {
+      console.error('[brain]', e);
+      return { text: this.line('error', { what: e.friendly || 'Something broke on my side.' }), mood: 'annoyed', listen: false };
+    }
+  }
+
+  async run(c) {
+    const a = this.actions;
+    switch (c.intent) {
+      case 'silence': return this.reply('silence', 'annoyed');
+      case 'cancel': return this.reply('cancel', 'idle');
+      case 'notyet': return this.reply('notyet', 'annoyed');
+      case 'routine': {
+        const r = this.cfg.routines.find((x) => (x.name || x.phrase) === c.name);
+        const missing = await a.runRoutine(r);
+        const out = this.reply('routine', 'happy', { what: pretty(r.name) });
+        if (r.steps.length >= 3) { out.text = this.line('bigRoutine', { what: pretty(r.name), n: r.steps.length }); out.mood = 'shocked'; }
+        if (missing.length) { out.text += ` I couldn't find ${missing.join(' or ')}, though.`; out.mood = 'confused'; }
+        return out;
+      }
+      case 'open': return this.open(c);
+      case 'google': await a.google(c.query); return this.reply('google', 'happy', { what: c.query });
+      case 'question': {
+        const answer = c.subject && await a.lookup(c.subject);
+        if (answer) return { text: `Wikipedia says: ${answer}`, mood: 'happy', listen: false };
+        await a.google(c.query); return this.reply('google', 'happy', { what: c.query[0].toLowerCase() + c.query.slice(1) });
+      }
+      case 'youtube': await a.youtube(c.query); return this.reply('youtube', 'happy', { what: c.query });
+      case 'music.play': return c.query ? this.play(c) : this.ask('playAsk', {}, (t) => this.play({ query: t.replace(/^play\s+/i, ''), kind: 'track' }));
+      case 'music.pause': case 'music.resume': case 'music.next': case 'music.previous': {
+        const k = c.intent.slice(6); await a.media(k); return this.reply(k, k === 'pause' ? 'idle' : 'music');
+      }
+      case 'music.what': { const w = await a.nowPlaying(); return w ? this.reply('now', 'music', { what: w }) : this.reply('nowNothing', 'idle'); }
+      case 'volume.set': return this.reply('volume', 'happy', { n: await a.volume('set', c.level) });
+      case 'volume.step': return this.reply('volume', 'happy', { n: await a.volume('step', c.by) });
+      case 'volume.get': return this.reply('volume', 'idle', { n: await a.volume('get') });
+      case 'volume.mute': await a.volume('mute', c.on ? 1 : 0); return this.reply(c.on ? 'mute' : 'unmute', 'idle');
+      case 'screenshot': await a.screenshot(); return this.reply('screenshot');
+      case 'lock': setTimeout(() => a.lock(), 1200); return this.reply('lock', 'sleeping');
+      case 'timer.set': return this.timer(c);
+      case 'timer.cancel': return this.reply(a.timers.clear() ? 'timerCancelled' : 'timerNone', 'idle');
+      case 'timer.status': { const s = a.timers.next(); return s ? this.reply('timerStatus', 'idle', { what: duration(s) }) : this.reply('timerNone', 'idle'); }
+      case 'whatsapp': return this.whatsapp(c);
+      case 'chat.time': return { text: `It's ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}.`, mood: 'idle', listen: false };
+      case 'chat.date': return { text: `It's ${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}.`, mood: 'idle', listen: false };
+      case 'serious': return { text: this.line('serious'), mood: 'idle', listen: false };
+      case 'react': return { ...this.reply(c.key, c.mood), item: c.item && (c.item === 'juice' || this.cfg.vices) ? c.item : undefined };
+      case 'chat.leave': return { ...this.reply('leaveAsked', 'annoyed'), leave: true };
+      case 'chat.sleep': return this.reply('sleep', 'sleeping');
+      case 'chat.shutup': return this.reply('shutup', 'annoyed');
+      case 'chat.roast': case 'chat.joke': case 'chat.who': case 'chat.help': case 'chat.thanks': case 'chat.hello': case 'chat.howareyou':
+        return this.reply(c.intent.slice(5), 'happy');
+      default:
+        if (++this.misses >= 2) { this.misses = 0; return this.reply('giveup', 'annoyed'); }
+        return { text: this.line('unknown', { text: c.text }), mood: 'confused', listen: true };
+    }
+  }
+
+  async open(c) {
+    const { opened, missing } = await this.actions.open(c.target, c.background);
+    if (missing.length) {
+      const what = missing.join(' and ');
+      return this.ask('openAsk', { what }, async (t) => {
+        const y = yesNo(t);
+        if (y === true) { await this.actions.google(what); return this.reply('google', 'happy', { what }); }
+        return y === false ? this.reply('cancel', 'idle') : null;
+      });
+    }
+    return this.reply(c.background ? 'openbg' : 'open', 'happy', { what: opened.join(' and ') });
+  }
+
+  async play(c) {
+    const r = await this.actions.play(c.query, c.kind);
+    if (r.status === 'playing') return this.reply('play', 'music', { what: r.what });
+    if (r.status === 'none') return this.reply('playNone', 'confused', { what: c.query });
+    return this.reply('playSearch', 'music', { what: c.query });
+  }
+
+  timer(c) {
+    const set = (seconds) => {
+      this.actions.timers.add(seconds, c.label, c.reminder);
+      return this.reply(c.reminder ? 'reminderSet' : 'timerSet', 'happy', { what: duration(seconds) });
+    };
+    if (c.seconds) return set(c.seconds);
+    return this.ask('timerAsk', {}, (t) => {
+      const s = parseDuration(t) || (/^\d+$/.test(t.trim()) ? Number(t) * 60 : null);
+      return s ? set(s) : null;
+    });
+  }
+
+  async whatsapp(c) {
+    if (!c.to) return this.ask('waWho', {}, (t) => this.whatsapp({ ...c, to: t.replace(/^(?:to|message|text)\s+/i, '') }));
+    if (!c.message) return this.ask('waWhat', {}, (t) => this.whatsapp({ ...c, message: t }));
+    const contact = bestMatch(c.to, this.cfg.contacts, (x) => x.name, 0.7)?.item;
+    const message = pretty(c.message);
+    await this.actions.whatsapp(contact?.phone || null, message);
+    return contact ? this.reply('waReady', 'happy', { what: contact.name }) : this.reply('waUnknown', 'confused', { what: c.to });
+  }
+
+  breakTime() { return { ...this.reply('break', 'happy', { n: this.cfg.breakHours === 1 ? 'an hour' : `${this.cfg.breakHours} hours` }), item: 'juice' }; }
+  walkOff() { return { ...this.reply('walkOff', 'annoyed'), leave: true }; }
+  timerDone(t) {
+    return t.reminder && t.label ? this.reply('reminderDone', 'happy', { what: t.label }) : this.reply('timerDone', 'happy');
+  }
+}
+module.exports = { Brain, duration };

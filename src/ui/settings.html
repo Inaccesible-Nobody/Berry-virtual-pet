@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Settings</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'">
+<link rel="stylesheet" href="settings.css"></head><body>
+<nav aria-label="Settings sections"><button data-tab="general">Personality</button><button data-tab="voice">Voice and mic</button><button data-tab="room">Room</button><button data-tab="spotify">Spotify</button><button data-tab="contacts">WhatsApp</button><button data-tab="routines">Routines</button></nav>
+<main>
+<section id="general"><h1>Personality</h1>
+  <label class="row"><span>Name<small>What you call your pet.</small></span><input data-key="name" maxlength="24"></label>
+  <label class="row"><span>Attitude<small id="roastText"></small></span><input type="range" min="0" max="3" step="1" data-key="roastLevel"></label>
+  <label class="row"><span>Replies</span><select data-key="replyMode"><option value="both">Bubble and voice</option><option value="bubble">Bubble only</option><option value="voice">Voice only</option></select></label>
+  <label class="row"><span>Size</span><select data-key="size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
+  <label class="row"><span>Wander around the screen</span><input type="checkbox" data-key="wander"></label>
+  <label class="row"><span>Break reminders<small>Counts time at your PC. Five minutes away resets it.</small></span><select data-key="breakHours"><option value="0">Never</option><option value="1">Every hour</option><option value="1.5">Every 1.5 hours</option><option value="2">Every 2 hours</option><option value="2.5">Every 2.5 hours</option><option value="3">Every 3 hours</option></select></label>
+  <label class="row"><span>Storms off now and then<small>Click the tray icon or press your talk shortcut to call Berry back.</small></span><input type="checkbox" data-key="walkOffs"></label>
+  <label class="row"><span>Beer and cigarettes<small>When off, it's juice only.</small></span><input type="checkbox" data-key="vices"></label>
+  <label class="row"><span>Start with Windows</span><input type="checkbox" data-key="startWithWindows"></label>
+</section>
+<section id="voice"><h1>Voice and mic</h1>
+  <label class="row"><span>Microphone<small>Automatic skips Steam and VR microphones.</small></span><select id="mic"></select></label>
+  <div class="row"><span>Microphone test<small id="testText">Speak and watch the bar move.</small></span><div class="test"><meter id="level" min="0" max="1" value="0" aria-label="Microphone level"></meter><button id="test">Test</button></div></div>
+  <label class="row"><span>Speaking voice</span><select id="ttsVoice"></select></label>
+  <label class="row"><span>Pitch<small>Right is more cartoonish.</small></span><input type="range" min="0.8" max="1.3" step="0.02" data-key="voicePitch"></label>
+  <label class="row"><span>Speed</span><input type="range" min="0.7" max="1.4" step="0.05" data-key="voiceSpeed"></label>
+  <div class="row"><span>Preview<small id="previewText">Hear a line in the chosen voice.</small></span><div class="test"><button id="preview" class="primary">Preview voice</button></div></div>
+  <label class="row"><span>Talk shortcut<small id="hotkeyText"></small></span><input id="hotkey" readonly></label>
+</section>
+<section id="room"><h1>Room</h1>
+  <p id="roomState"></p>
+  <ol><li>Press <b>Save wallpaper</b>. A zip file appears in your Downloads folder.</li><li>Open <b>Lively Wallpaper</b> and drag the zip onto its window.</li><li>Pick <b>Berry's Loft</b> as your wallpaper.</li></ol>
+  <div class="actions"><button id="saveRoom" class="primary">Save wallpaper</button></div><p id="roomError" class="error" role="alert"></p>
+  <label class="row"><span>Live in the room<small>Berry moves in whenever the desktop is showing, and walks on top of your apps otherwise.</small></span><input type="checkbox" data-key="useRoom"></label>
+</section>
+<section id="spotify"><h1>Spotify</h1>
+  <p id="spState"></p>
+  <ol><li>Open your Spotify dashboard and create an app with <b>Web API</b> ticked.</li><li>Add this redirect URI exactly: <code id="redirect"></code></li><li>Copy the <b>Client ID</b> and paste it below. The Client Secret isn't needed.</li></ol>
+  <label class="row"><span>Client ID</span><input data-key="spotifyClientId" spellcheck="false" maxlength="64"></label>
+  <div class="actions"><button id="spConnect" class="primary">Connect Spotify</button><button id="spDash">Open dashboard</button><button id="spOff">Disconnect</button></div><p id="spError" class="error" role="alert"></p>
+</section>
+<section id="contacts"><h1>WhatsApp</h1><p>Say “text Mom I'll be late”. Your pet types the message in WhatsApp and you press Send.</p>
+  <div id="contactList" class="list"></div><button id="addContact">Add contact</button></section>
+<section id="routines"><h1>Routines</h1><p>One phrase that opens several things. Put each app name, web address or full file path on its own line.</p>
+  <div id="routineList" class="list"></div><button id="addRoutine">Add routine</button></section>
+<p id="saved" role="status"></p>
+</main><script type="module" src="settings.js"></script></body></html>

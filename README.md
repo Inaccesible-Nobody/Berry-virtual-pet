@@ -1,0 +1,66 @@
+# Berry
+
+A sarcastic penguin for your Windows desktop. It sips mango juice, does what you say, tells you to touch grass, and sometimes storms off.
+
+## Install
+
+1. Install [Node.js](https://nodejs.org) (LTS version).
+2. Download or clone this repo.
+3. Double-click `setup.cmd` once.
+4. Double-click `start.cmd`. On the first run it asks before downloading its hearing and voice models (about 180 MB).
+
+## Use
+
+- **Click** Berry or press **Ctrl+Alt+B**, then speak. It stops listening when you pause.
+- When Berry has stormed off, click the tray icon or press the shortcut to call it back.
+- **Drag** it to move it. **Right-click** it to type a command, open settings, hide or quit.
+
+| Say | What happens |
+|---|---|
+| "Let's get the work mode on" | Opens everything in your Work mode routine |
+| "Open Figma", "open Chrome in the background" | Opens an app or site |
+| "Play Blinding Lights by The Weeknd", "pause", "next song" | Controls Spotify |
+| "Who is Virat Kohli?", "what is a black hole?" | Says a short answer from Wikipedia, or opens Google |
+| "Search for cheap flights to Goa" | Opens Google results |
+| "Search YouTube for lo-fi beats" | Opens YouTube results |
+| "Text Mom I'll be late" | Types the message in WhatsApp. You press Send |
+| "Set a timer for ten minutes", "remind me to call Raj in an hour" | Timers and reminders |
+| "Volume 40", "mute", "take a screenshot", "lock my PC" | PC controls |
+| "I have so much work", "we got the client", "you're fired" | Berry reacts |
+| "Go take a break" | Berry leaves |
+| "Roast me" | You asked for it |
+
+## Berry's Loft, the live wallpaper
+
+Needs the free [Lively Wallpaper](https://www.rocksdanister.com/lively) app.
+
+1. In Settings > Room, press **Save wallpaper**. Each PC needs its own copy, because the file holds a private key.
+2. Drag the zip from Downloads onto the Lively window and pick **Berry's Loft**.
+
+Berry moves in whenever the desktop is showing and walks on top of your apps otherwise. Click the curtains, window, lamps, computer, speakers, easel, drinks cabinet, sofa and Berry.
+
+## Connect Spotify (Premium)
+
+1. In the [Spotify dashboard](https://developer.spotify.com/dashboard), create an app with **Web API** ticked.
+2. Add the redirect URI `http://127.0.0.1:8888/callback`.
+3. Paste the **Client ID** in Settings > Spotify and press Connect. The Client Secret is never needed.
+
+## Privacy
+
+- The microphone is on only while Berry is listening, and speech is processed on your PC.
+- Settings, contacts and the encrypted Spotify sign-in are kept in `%APPDATA%\desktop-pet`, not in this repo.
+
+## Change it
+
+- `src/personality.js`: everything it says
+- `src/commands.js`: what it understands
+- `src/actions.js`: what it does
+- `src/ui/penguin.js`: how it looks and moves
+- `src/life.js`: when it nags you or walks off
+- `room/`: the loft. Run `npm run room` after changing it
+
+Run the tests with `npm test`.
+
+## Credits
+
+Voice: [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). Hearing: [Whisper](https://github.com/openai/whisper) (MIT). 3D: [three.js](https://threejs.org) (MIT).
