@@ -257,7 +257,11 @@ function typeCommand() {
 }
 function applyHotkey() {
   globalShortcut.unregisterAll();
-  const take = (keys, fn) => { if (!keys) return true; try { return globalShortcut.register(keys, fn); } catch { return false; } };
+  const take = (keys, fn) => {
+    if (!keys) return true;
+    try { if (/\+\d$/.test(keys)) globalShortcut.register(keys.replace(/(\d)$/, 'num$1'), fn); } catch {} // the number pad has its own 0 to 9
+    try { return globalShortcut.register(keys, fn); } catch { return false; }
+  };
   hotkeyOk = take(settings.data.hotkey, talk); typeKeyOk = settings.data.typeKey !== settings.data.hotkey && take(settings.data.typeKey, typeCommand);
 }
 function menu() {
