@@ -11,7 +11,7 @@ test('questions open Google with the full question', async () => {
 });
 test('small talk and commands are not questions', () => {
   for (const [t, i] of [['who are you', 'chat.who'], ["what's up", 'chat.howareyou'], ['how are you', 'chat.howareyou'], ['what time is it', 'chat.time'], ["what's the time", 'chat.time'], ['what day is it', 'chat.date'], ["what's the date today", 'chat.date'],
-    ['what can you do', 'chat.help'], ['what song is this', 'music.what'], ['how much time is left on the timer', 'timer.status'], ['what the hell', 'react'], ['have a beer', 'react'], ['open what if', 'open']]) assert.equal(p(t).intent, i, t);
+    ['what can you do', 'chat.help'], ['what song is this', 'music.what'], ['how much time is left on the timer', 'timer.status'], ['what the hell', 'react'], ['have a beer', 'react'], ['go to sleep', 'chat.sleep'], ['go to bed', 'chat.sleep'], ['open what if', 'open']]) assert.equal(p(t).intent, i, t);
 });
 test('searches', () => {
   for (const [t, q] of [['Tell me about the Taj Mahal', 'the Taj Mahal'], ['search for cheap flights', 'cheap flights'], ['search up red pandas', 'red pandas'], ['search on google for red pandas', 'red pandas'], ['look up red pandas online', 'red pandas'], ['search the web for lamps', 'lamps']]) assert.deepEqual(p(t), { intent: 'google', query: q }, t);

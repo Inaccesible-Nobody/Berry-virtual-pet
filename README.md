@@ -38,7 +38,7 @@ Needs the free [Lively Wallpaper](https://www.rocksdanister.com/lively) app.
 1. In Settings > Room, press **Save wallpaper**. Each PC needs its own copy, because the file holds a private key.
 2. Drag the zip from Downloads onto the Lively window and pick **Berry's Loft**.
 
-Berry moves in whenever the desktop is showing and walks on top of your apps otherwise. Click the curtains, window, lamps, computer, speakers, easel, drinks cabinet, sofa and Berry.
+Berry moves in whenever the desktop is showing and walks on top of your apps otherwise. The light follows your clock: golden at sunset, dark at night with the lamps on. Click the window to pick a time of day yourself. Also try the curtains, lamps, computer, speakers, easel, drinks cabinet, sofa, the Staff only door and Berry.
 
 ## Connect Spotify (Premium)
 

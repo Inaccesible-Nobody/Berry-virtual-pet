@@ -1,5 +1,5 @@
 const { contextBridge, ipcRenderer } = require('electron');
-const SEND = ['hover', 'busy', 'menu', 'drag', 'open-settings', 'open-dashboard', 'leave', 'view'];
+const SEND = ['hover', 'busy', 'menu', 'drag', 'open-settings', 'open-dashboard', 'leave', 'view', 'asleep', 'wake'];
 const INVOKE = ['status', 'save', 'can-listen', 'typed', 'heard', 'spotify', 'speak', 'save-room'];
 const LISTEN = ['say', 'listen', 'type', 'settings', 'cursor', 'item', 'gone', 'back', 'shown'];
 contextBridge.exposeInMainWorld('pet', {

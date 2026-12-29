@@ -176,6 +176,8 @@ function parse(text, { name = '', contacts = [], routines = [] } = {}) {
   if (/^lock( (the|my|this))?( (pc|computer|laptop|screen|system|it))?$/.test(p)) return { intent: 'lock' };
   if (/^(delete|remove|erase|shut ?down|restart|reboot|format|uninstall|download|install|email|send)\b/.test(p)) return { intent: 'notyet' };
 
+  if (/^(go to (sleep|bed)|take a nap)\b/.test(p)) return { intent: 'chat.sleep' };
+
   // Open things
   if ((m = t.match(/^(?:open|launch|start|run|bring up|pull up|go to|show me)(?:\s+up)?\s+(.+)$/i))) {
     const background = /\s+(?:in|on) (?:the )?background$|\s+minimi[sz]ed$|\s+quietly$/i;
@@ -196,7 +198,7 @@ function parse(text, { name = '', contacts = [], routines = [] } = {}) {
   if (/\b(you suck|hate you|shame on you)\b|\b(youre|you are|you) (so |such an? |an? |really )*(stupid|idiot|useless|dumb|ugly|annoying|fat|lazy|trash|slow)\b/.test(p)) return { intent: 'react', key: 'insulted', mood: 'annoyed' };
   if (/\bdeadlines?\b|\b(a lot of|lots of|so much|so many|too much|too many|tons of|loads of) (work|tasks|things|stuff|projects|meetings)\b/.test(p)) return { intent: 'react', key: 'workload', mood: 'shocked' };
   if (/\b(i got|we got|i won|we won|i finished|we finished|i passed|im done with|i completed|we closed)\b/.test(p)) return { intent: 'react', key: 'win', mood: 'happy' };
-  if (/\b(tired|exhausted|sleepy|burnt out|burned out)\b/.test(p)) return { intent: 'react', key: 'tired', mood: 'sleeping' };
+  if (/\b(tired|exhausted|sleepy|burnt out|burned out)\b/.test(p)) return { intent: 'react', key: 'tired', mood: 'idle' };
   if (/\b(im|i am|feeling|feel) (so |really |very |a bit |kind of )*(sad|stressed|depressed|lonely|anxious|down|upset|overwhelmed)\b/.test(p)) return { intent: 'react', key: 'sad', mood: 'idle' };
   if (/\bbored\b/.test(p)) return { intent: 'react', key: 'bored', mood: 'annoyed' };
   if (/\b(guess what|no way|oh my god|omg|what the hell|holy)\b/.test(p)) return { intent: 'react', key: 'gasp', mood: 'shocked' };

@@ -1,6 +1,6 @@
 const http = require('node:http');
 const { timingSafeEqual } = require('node:crypto');
-const PORT = 47823;
+const PORT = Number(process.env.PET_PORT) || 47823;
 
 // A private line between Berry and the wallpaper on this PC. It only listens on this computer,
 // and only answers a wallpaper that has the secret key saved inside it.

@@ -6,6 +6,8 @@ const LINES = {
   who: ["I'm {name}. I do the clicking so you don't have to."],
   help: ['I open and close apps, open sites, google your questions, play Spotify, draft WhatsApps, set timers, change volume, take screenshots and lock the PC.'],
   sleep: ['Finally. Wake me if something explodes.', 'Goodnight. Do not poke me.'],
+  myRoom: ["It's my room. Stay away!"],
+  woken: ["What? Can't you watch me taking a little break from you?"],
   shutup: ['Fine. Your loss.', 'Wow. Okay.'],
   cancel: ['Fine, forgotten.', 'Cool, we never spoke of it.', 'Cancelled. Very decisive.'],
   silence: ["I heard nothing. Is that your whole plan?", 'You have to actually speak.', 'Silence. Riveting.'],

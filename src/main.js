@@ -24,7 +24,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: t
 if (!app.requestSingleInstanceLock()) app.quit(); else app.whenReady().then(start);
 
 let voice, life, room, away = false, hiddenByUser = false, desktopShowing = false, roomClients = 0;
-let pet, prefs, tray, settings, brain, speech, spotify, helper, timers, busy = false, dragging = null, glide = null, hotkeyOk = true, quitting = false;
+let pet, prefs, tray, settings, brain, speech, spotify, helper, timers, busy = false, dragging = null, glide = null, hotkeyOk = true, quitting = false, asleep = false;
 
 const send = (channel, ...args) => { if (pet && !pet.isDestroyed()) pet.webContents.send(channel, ...args); };
 
@@ -69,7 +69,7 @@ function start() {
   life = brain.life = new Life({ settings, emit: (what, item) => whenPetReady(() => {
     if (what === 'item') send('item', item);
     else if (what === 'break') { callBack(false); const r = brain.breakTime(); new Notification({ title: settings.data.name, body: r.text }).show(); send('say', { ...r, chime: true }); }
-    else if (what === 'walkoff') send('say', brain.walkOff());
+    else if (what === 'walkoff' && !asleep) send('say', brain.walkOff());
   }) });
   setInterval(() => life.tick(30, { idle: powerMonitor.getSystemIdleTime(), busy, away }), 30000);
   room = new RoomLink({ key: roomKey(), onAct: roomAct, onCount: (n) => { roomClients = n; settle(); if (prefs && !prefs.isDestroyed()) prefs.webContents.send('settings', status()); } });
@@ -135,7 +135,8 @@ function watchDesktop() {
   }, 700);
 }
 function roomAct(what) {
-  if (what === 'click') return away || hiddenByUser ? callBack(true) : send('listen');
+  if (what === 'door') return send('say', brain.reply('myRoom', 'annoyed'));
+  if (what === 'click') return away || hiddenByUser ? callBack(true) : send('listen', true);
   if (/^item:(juice|beer|smoke)$/.test(what)) { const item = what.slice(5); if (item === 'juice' || settings.data.vices) send('item', item); }
 }
 function roomKey() {
@@ -182,12 +183,12 @@ function saveRoom() {
 
 function wander() {
   setInterval(() => {
-    if (!settings.data.wander || busy || dragging || glide || !pet.isVisible() || Math.random() > 0.5) return;
+    if (!settings.data.wander || asleep || busy || dragging || glide || !pet.isVisible() || Math.random() > 0.5) return;
     const from = pet.getBounds(), to = clamp(from.x + (Math.random() - 0.5) * 500, from.y);
     const steps = Math.max(30, Math.round(Math.hypot(to.x - from.x, to.y - from.y) / 1.8));
     let i = 0;
     glide = setInterval(() => {
-      if (busy || dragging || ++i > steps) { clearInterval(glide); glide = null; return; }
+      if (busy || asleep || dragging || ++i > steps) { clearInterval(glide); glide = null; return; }
       const k = i / steps, e = k * k * (3 - 2 * k);
       place(from.x + (to.x - from.x) * e, from.y + (to.y - from.y) * e);
     }, 33);
@@ -278,6 +279,9 @@ const on = (ch, fn) => ipcMain.on(ch, (e, ...a) => { if (e.senderFrame?.url.star
 const handle = (ch, fn) => ipcMain.handle(ch, (e, ...a) => { if (!e.senderFrame?.url.startsWith('app://pet/')) throw new Error('Not allowed'); return fn(...a); });
 on('hover', (over) => { if (!dragging) pet.setIgnoreMouseEvents(!over, { forward: true }); });
 on('busy', (b) => { busy = Boolean(b); });
+on('asleep', (z) => { asleep = Boolean(z); });
+// Dragged or clicked awake. After a click it goes on to listen.
+on('wake', (listen) => send('say', { ...brain.reply('woken', 'annoyed'), listen: Boolean(listen) }));
 on('menu', () => menu().popup({ window: pet }));
 on('drag', (phase) => {
   if (phase === 'start') {

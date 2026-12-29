@@ -10,7 +10,9 @@ const SIZES = { small: 0.85, medium: 1.1, large: 1.5 };
 const berry = new Penguin($('goo'), { width: 300, height: 190, calm: matchMedia('(prefers-reduced-motion: reduce)').matches });
 const resize = () => { berry.scale = SIZES[cfg.size]; document.body.style.setProperty('--tall', `${Math.round(berry.tall)}px`); };
 resize();
-const mood = (m) => { document.body.dataset.mood = m; if (berry.mood !== m) berry.poke(m === 'annoyed' ? 7 : -5); berry.mood = m; };
+const mood = (m) => { document.body.dataset.mood = m; if (berry.mood !== m) berry.poke(m === 'annoyed' ? 7 : -5); if ((berry.mood === 'sleeping') !== (m === 'sleeping')) api.send('asleep', m === 'sleeping'); berry.mood = m; };
+// Ends a nap for good and complains about it. Returns false if Berry was not asleep.
+function wake(thenListen) { if (berry.mood !== 'sleeping') return false; clearTimeout(napTimer); mood('shocked'); api.send('wake', thenListen); return true; }
 const voice = createVoice({ api, cfg: () => cfg, onAmp: (a) => { berry.amp = a; }, onTalk: (on) => { berry.talking = on; } });
 const setState = (s) => { state = s; api.send('busy', s !== 'idle' || !typebox.hidden); };
 function show(text, ms) {
@@ -19,9 +21,10 @@ function show(text, ms) {
   bubble.textContent = text; bubble.hidden = false;
   if (ms) hideTimer = setTimeout(() => { bubble.hidden = true; }, ms);
 }
+// Settles down after `ms`, then naps only if left alone for an hour.
 function rest(ms = 4000) {
   clearTimeout(napTimer);
-  napTimer = setTimeout(() => { if (state === 'idle') { mood('idle'); napTimer = setTimeout(() => { if (state === 'idle') mood('sleeping'); }, 300000); } }, ms);
+  napTimer = setTimeout(() => { if (state === 'idle') { mood('idle'); napTimer = setTimeout(() => { if (state === 'idle') mood('sleeping'); }, 3600000); } }, ms);
 }
 
 function chime() {
@@ -97,11 +100,11 @@ $('body').addEventListener('pointerdown', (e) => {
   down = { x: e.screenX, y: e.screenY, moved: false }; e.target.setPointerCapture(e.pointerId); berry.poke(4);
 });
 $('body').addEventListener('pointermove', (e) => {
-  if (down && !down.moved && Math.hypot(e.screenX - down.x, e.screenY - down.y) > 5) { down.moved = true; berry.held = true; api.send('drag', 'start'); }
+  if (down && !down.moved && Math.hypot(e.screenX - down.x, e.screenY - down.y) > 5) { down.moved = true; berry.held = true; api.send('drag', 'start'); wake(false); }
 });
 const release = (e) => {
   if (!down) return; const { moved } = down; down = null;
-  if (moved) { berry.held = false; berry.splat(); api.send('drag', 'end'); } else if (e.type === 'pointerup') listen();
+  if (moved) { berry.held = false; berry.splat(); api.send('drag', 'end'); if (state === 'idle') rest(1000); } else if (e.type === 'pointerup') wake(true) || listen();
 };
 $('body').addEventListener('pointerup', release); $('body').addEventListener('pointercancel', release);
 addEventListener('contextmenu', (e) => { e.preventDefault(); api.send('menu'); });
@@ -135,7 +138,7 @@ api.on('gone', () => { bubble.hidden = true; setState('idle'); });
 api.on('back', () => { turn++; mood('idle'); setState('idle'); rest(3000); });
 
 api.on('say', (r) => { if (session) session.stop(); session = null; respond(r); });
-api.on('listen', () => listen());
+api.on('listen', (clicked) => { (clicked && wake(true)) || listen(); });
 api.on('type', openType);
 api.on('settings', (s) => { cfg = s; resize(); });
 chooseMic(cfg.micId).catch(() => {}); // look up the microphone now so the first click is quick (this does not turn it on)

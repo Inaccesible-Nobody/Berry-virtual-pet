@@ -1,7 +1,7 @@
 {
-  "timeOfDay": { "type": "dropdown", "value": 0, "text": "Time of day", "items": ["Golden hour", "Daylight", "Dusk", "Night", "Follow my clock"] },
+  "timeOfDay": { "type": "dropdown", "value": 4, "text": "Time of day", "items": ["Golden hour", "Daylight", "Dusk", "Night", "Follow my clock"] },
   "curtains": { "type": "checkbox", "value": true, "text": "Curtains open" },
-  "lamp": { "type": "checkbox", "value": false, "text": "Desk lamp" },
+  "lamp": { "type": "checkbox", "value": false, "text": "Keep desk lamp on" },
   "pcOpens": { "type": "dropdown", "value": 0, "text": "Computer opens", "items": ["This PC", "Documents", "Downloads", "Desktop"] },
   "player": { "type": "dropdown", "value": 0, "text": "Speakers open", "items": ["Spotify app", "Spotify in browser"] },
   "notebook": { "type": "dropdown", "value": 0, "text": "Notebook opens", "items": ["Notion", "OneNote", "To Do"] },

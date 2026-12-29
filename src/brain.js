@@ -67,7 +67,7 @@ class Brain {
       case 'volume.get': return this.reply('volume', 'idle', { n: await a.volume('get') });
       case 'volume.mute': await a.volume('mute', c.on ? 1 : 0); return this.reply(c.on ? 'mute' : 'unmute', 'idle');
       case 'screenshot': await a.screenshot(); return this.reply('screenshot');
-      case 'lock': setTimeout(() => a.lock(), 1200); return this.reply('lock', 'sleeping');
+      case 'lock': setTimeout(() => a.lock(), 1200); return this.reply('lock', 'idle');
       case 'timer.set': return this.timer(c);
       case 'timer.cancel': return this.reply(a.timers.clear() ? 'timerCancelled' : 'timerNone', 'idle');
       case 'timer.status': { const s = a.timers.next(); return s ? this.reply('timerStatus', 'idle', { what: duration(s) }) : this.reply('timerNone', 'idle'); }
