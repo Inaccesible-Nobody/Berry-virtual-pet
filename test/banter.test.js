@@ -9,7 +9,7 @@ test('chatter that is not an order', () => {
   for (const t of ['I need to leave', "I don't want you to open chrome", 'I had to close the shop yesterday', "please don't open chrome", 'she said you play too much', 'I was kidding', 'my game would not open']) assert.ok(['unknown', 'react'].includes(u(t).intent), t + ' -> ' + u(t).intent);
 });
 test('remarks', () => { for (const [t, k] of [['I was kidding', 'kidding'], ["I'll uninstall you", 'threat'], ['why are you so rude', 'mad'], ["I'm smarter than you", 'better'], ['you walk funny', 'comeback'], ['blah blah', null], ['prove it', 'prove']]) assert.equal(remark(t), k, t); });
-const make = (level = 2, life) => { const log = []; const b = new Brain({ settings: { data: { name: 'Berry', roastLevel: level, contacts: [], routines: [], hotkey: 'Control+Alt+B' } }, actions: { open: async (t) => { log.push(t); return { opened: [t], missing: [] }; } } }); b.life = life; return { b, log }; };
+const make = (level = 2, life) => { const log = []; const b = new Brain({ settings: { data: { name: 'Berry', roastLevel: level, contacts: [], routines: [], hotkey: 'Control+0' } }, actions: { open: async (t) => { log.push(t); return { opened: [t], missing: [] }; } } }); b.life = life; return { b, log }; };
 test('bickering keeps listening, takes commands, and ends', async () => {
   const { b, log } = make(); let r = await b.handle('you walk funny'); assert.ok(r.listen); assert.ok(LINES.comeback.includes(r.text));
   r = await b.handle('blah blah'); assert.ok(LINES.comeback.includes(r.text)); r = await b.handle('fine, open Figma'); assert.deepEqual(log, ['Figma']); assert.equal(r.listen, false);

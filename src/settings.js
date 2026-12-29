@@ -13,7 +13,8 @@ const DEFAULTS = {
   useRoom: true,              // live in the room wallpaper while the desktop is showing
   vices: true,                // beer and cigarettes as well as juice
   micId: 'auto',
-  hotkey: 'Control+Alt+B',
+  hotkey: 'Control+0',
+  hotkeyMoved: true,          // the shortcut used to be Ctrl+Alt+B; see below
   size: 'small',              // small | medium | large
   wander: true,
   startWithWindows: false,
@@ -37,6 +38,7 @@ const RULES = {
   useRoom: Boolean,
   micId: (v) => str(v, 300) || 'auto',
   hotkey: (v) => str(v, 60),
+  hotkeyMoved: () => true,
   size: (v) => (['small', 'medium', 'large'].includes(v) ? v : 'small'),
   wander: Boolean,
   startWithWindows: Boolean,
@@ -63,6 +65,7 @@ class Settings {
     try { saved = JSON.parse(fs.readFileSync(this.file, 'utf8')); } catch (e) {
       if (e.code !== 'ENOENT') { try { fs.copyFileSync(this.file, this.file + '.broken'); } catch {} }
     }
+    if (saved?.hotkey === 'Control+Alt+B' && !saved.hotkeyMoved) saved.hotkey = DEFAULTS.hotkey; // once, for people who never changed it
     this.data = sanitize(saved);
   }
   update(patch) {

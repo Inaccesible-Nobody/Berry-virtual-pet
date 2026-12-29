@@ -29,6 +29,9 @@ let pet, prefs, tray, settings, brain, speech, spotify, helper, timers, busy = f
 
 const send = (channel, ...args) => { if (pet && !pet.isDestroyed()) pet.webContents.send(channel, ...args); };
 
+// Repeats until Berry quits. Once the window is gone, nothing may touch it.
+const every = (fn, ms) => { const t = setInterval(() => { if (quitting || pet?.isDestroyed()) return clearInterval(t); fn(); }, ms); return t; };
+
 async function openUrl(url) {
   if (!/^(https?|spotify|whatsapp|ms-settings):/i.test(url)) throw new Error('Blocked link type');
   if (DRY) return console.log('[dry] url', url);
@@ -73,7 +76,7 @@ function start() {
     else if (what === 'break') { const r = brain.breakTime(); new Notification({ title: settings.data.name, body: r.text }).show(); if (dismissed) return; callBack(false); send('say', { ...r, chime: true }); }
     else if (what === 'walkoff' && !asleep) send('say', brain.walkOff());
   }) });
-  setInterval(() => life.tick(30, { idle: powerMonitor.getSystemIdleTime(), busy, away }), 30000);
+  every(() => life.tick(30, { idle: powerMonitor.getSystemIdleTime(), busy, away }), 30000);
   room = new RoomLink({ key: roomKey(), onAct: roomAct, onCount: (n) => { roomClients = n; settle(); if (prefs && !prefs.isDestroyed()) prefs.webContents.send('settings', status()); } });
   room.start();
   watchDesktop();
@@ -107,7 +110,7 @@ function createPet() {
   pet.webContents.on('did-finish-load', () => { petReady = true; for (const f of waiting.splice(0)) f(); });
   pet.webContents.on('render-process-gone', () => pet.reload());
   pet.on('close', (e) => { if (!quitting) { e.preventDefault(); pet.hide(); } });
-  setInterval(() => { if (pet.isVisible() || inRoom()) { const c = screen.getCursorScreenPoint(), b = pet.getBounds(); send('cursor', { x: c.x - b.x, y: c.y - b.y }); if (inRoom()) { const d = screen.getPrimaryDisplay().bounds; room.send({ cursor: [(c.x - d.x) / d.width, (c.y - d.y) / d.height] }); } } }, 100);
+  every(() => { if (pet.isVisible() || inRoom()) { const c = screen.getCursorScreenPoint(), b = pet.getBounds(); send('cursor', { x: c.x - b.x, y: c.y - b.y }); if (inRoom()) { const d = screen.getPrimaryDisplay().bounds; room.send({ cursor: [(c.x - d.x) / d.width, (c.y - d.y) / d.height] }); } } }, 100);
 }
 function lockDown(win) {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -124,7 +127,7 @@ function settle() {
 }
 function watchDesktop() {
   let asking = false;
-  setInterval(async () => {
+  every(async () => {
     if (!roomClients || !settings.data.useRoom || asking) return;
     asking = true;
     try {
@@ -150,7 +153,7 @@ function roomKey() {
 function slide(toX, done) {
   clearInterval(glide);
   const from = pet.getBounds(), steps = Math.max(1, Math.round(Math.abs(toX - from.x) / 5)); let i = 0;
-  glide = setInterval(() => {
+  glide = every(() => {
     if (dragging) { clearInterval(glide); glide = null; return; }
     pet.setBounds({ x: Math.round(from.x + ((toX - from.x) * ++i) / steps), y: from.y, ...SIZE });
     if (i >= steps) { clearInterval(glide); glide = null; done?.(); }
@@ -188,12 +191,12 @@ function saveRoom() {
 }
 
 function wander() {
-  setInterval(() => {
+  every(() => {
     if (!settings.data.wander || asleep || busy || dragging || glide || !pet.isVisible() || Math.random() > 0.5) return;
     const from = pet.getBounds(), to = clamp(from.x + (Math.random() - 0.5) * 500, from.y);
     const steps = Math.max(30, Math.round(Math.hypot(to.x - from.x, to.y - from.y) / 1.8));
     let i = 0;
-    glide = setInterval(() => {
+    glide = every(() => {
       if (busy || asleep || dragging || ++i > steps) { clearInterval(glide); glide = null; return; }
       const k = i / steps, e = k * k * (3 - 2 * k);
       place(from.x + (to.x - from.x) * e, from.y + (to.y - from.y) * e);
@@ -248,7 +251,6 @@ function menu() {
     { label: 'Settings', click: openPrefs },
     { type: 'separator' },
     { label: hiddenByUser || away ? `Show ${s.name}` : `Hide ${s.name}`, click: () => { if (hiddenByUser || away) callBack(false); else { hiddenByUser = true; settle(); } } },
-    { label: 'Quit', click: () => app.quit() },
   ]);
 }
 function createTray() {
@@ -283,6 +285,7 @@ function openPrefs() {
 // ---- messages from the windows ----
 const on = (ch, fn) => ipcMain.on(ch, (e, ...a) => { if (e.senderFrame?.url.startsWith('app://pet/')) fn(...a); });
 const handle = (ch, fn) => ipcMain.handle(ch, (e, ...a) => { if (!e.senderFrame?.url.startsWith('app://pet/')) throw new Error('Not allowed'); return fn(...a); });
+on('quit', () => app.quit());
 on('hover', (over) => { if (!dragging) pet.setIgnoreMouseEvents(!over, { forward: true }); });
 on('busy', (b) => { busy = Boolean(b); });
 on('asleep', (z) => { asleep = Boolean(z); });
@@ -293,7 +296,7 @@ on('drag', (phase) => {
   if (phase === 'start') {
     const c = screen.getCursorScreenPoint(), b = pet.getBounds();
     clearInterval(dragging?.timer);
-    dragging = { dx: c.x - b.x, dy: c.y - b.y, timer: setInterval(() => { const p = screen.getCursorScreenPoint(); place(p.x - dragging.dx, p.y - dragging.dy); }, 16) };
+    dragging = { dx: c.x - b.x, dy: c.y - b.y, timer: every(() => { const p = screen.getCursorScreenPoint(); place(p.x - dragging.dx, p.y - dragging.dy); }, 16) };
   } else if (dragging) { clearInterval(dragging.timer); dragging = null; const { x, y } = pet.getBounds(); settings.update({ position: { x, y } }); }
 });
 on('open-settings', openPrefs);
@@ -320,7 +323,7 @@ handle('typed', (text) => reply(String(text).slice(0, 1000)));
 // Records Berry's stock lines one at a time while nothing else is going on, so they play without a wait.
 async function rehearse() {
   const { sentences } = await import('./ui/sentences.mjs'), parts = [...new Set(fixedLines().flatMap(sentences))];
-  setInterval(() => {
+  every(() => {
     if (busy || voice.state !== 'ready' || voice.jobs.size || speech.jobs.size || !usesKokoro() || powerMonitor.isOnBatteryPower()) return;
     const next = parts.find((l) => !voice.has(l, settings.data.voice, speed())); if (next) voice.speak(next, settings.data.voice, speed()).catch(() => {});
   }, 4000);
@@ -339,5 +342,6 @@ handle('spotify', async (what) => {
 
 app.on('second-instance', () => { if (pet) { callBack(false); openPrefs(); } });
 app.on('window-all-closed', () => {});
-app.on('before-quit', () => { quitting = true; });
+app.on('before-quit', () => { quitting = true; setTimeout(() => app.exit(0), 3000); }); // never hang around if something refuses to close
+process.on('uncaughtException', (e) => { console.error('[main]', e); }); // a line in the log, not a stack of error boxes
 app.on('will-quit', () => { globalShortcut.unregisterAll(); helper?.stop(); speech?.stop(); voice?.stop(); room?.stop(); });

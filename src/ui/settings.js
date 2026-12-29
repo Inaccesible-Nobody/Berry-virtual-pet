@@ -56,6 +56,9 @@ $('preview').addEventListener('click', preview);
 $('ttsVoice').addEventListener('change', async (e) => { await save({ voice: e.target.value }); preview(); });
 $('saveRoom').addEventListener('click', async () => { $('saveRoom').disabled = true; $('roomError').textContent = ''; const r = await api.invoke('save-room'); $('saveRoom').disabled = false; if (r.error) $('roomError').textContent = r.error; else $('saved').textContent = 'Saved to Downloads'; });
 
+let sure; // the first click asks, the second one quits
+$('quit').addEventListener('click', () => { if (sure) return api.send('quit'); $('quit').textContent = 'Yes, quit'; sure = setTimeout(() => { sure = null; $('quit').textContent = 'Quit'; }, 4000); });
+
 $('hotkey').addEventListener('keydown', (e) => {
   if (e.key === 'Tab') return; e.preventDefault();
   if (e.key === 'Backspace') return save({ hotkey: '' });

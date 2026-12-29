@@ -89,6 +89,11 @@ class Actions {
     return missing;
   }
   google(q) { return this.io.openUrl('https://www.google.com/search?q=' + encodeURIComponent(q)); }
+  // Opens Google Calendar with everything filled in. Nothing is saved until you press Save there.
+  googleEvent(title, at, minutes = 30) {
+    const two = (n) => String(n).padStart(2, '0'), f = (ms) => { const d = new Date(ms); return `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}T${two(d.getHours())}${two(d.getMinutes())}00`; };
+    return this.io.openUrl('https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: title, dates: `${f(at)}/${f(at + minutes * 60000)}`, ctz: Intl.DateTimeFormat().resolvedOptions().timeZone }));
+  }
   youtube(q) { return this.io.openUrl('https://www.youtube.com/results?search_query=' + encodeURIComponent(q)); }
   whatsapp(phone, message) { return this.io.openUrl(`whatsapp://send?${phone ? `phone=${phone}&` : ''}text=${encodeURIComponent(message)}`); }
 

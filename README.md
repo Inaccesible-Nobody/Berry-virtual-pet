@@ -11,9 +11,9 @@ A sarcastic penguin for your Windows desktop. It sips mango juice, does what you
 
 ## Use
 
-- **Click** Berry or press **Ctrl+Alt+B**, then speak. It stops listening when you pause.
+- **Click** Berry or press **Ctrl+0**, then speak. It stops listening when you pause.
 - When Berry has stormed off, click the tray icon or press the shortcut to call it back.
-- **Drag** it to move it. **Right-click** it to type a command, open settings, hide or quit.
+- **Drag** it to move it. **Right-click** it to type a command, open settings or hide it. To close it completely, use **Quit** in Settings.
 
 | Say | What happens |
 |---|---|
@@ -26,9 +26,12 @@ A sarcastic penguin for your Windows desktop. It sips mango juice, does what you
 | "Search YouTube for lo-fi beats" | Opens YouTube results |
 | "Text Mom I'll be late" | Types the message in WhatsApp. You press Send |
 | "Set a timer for ten minutes", "remind me to call Raj in an hour" | Timers and reminders |
+| "Remind me to pay rent on 5 January at 10 am" | Reminds you then, even after a restart |
+| "What's on my schedule?", "what do I have tomorrow?", "cancel the rent reminder" | Your upcoming reminders |
+| "Add a dentist visit to Google, Friday at 4", "add that to Google" | Opens Google Calendar with it filled in. You press Save. Reminders stay with Berry unless you say Google |
 | "Volume 40", "mute", "take a screenshot", "lock my PC" | PC controls |
 | "I have so much work", "we got the client", "you're fired" | Berry reacts |
-| "Leave", "go away", "hide", "get off my screen" | Berry walks off and stays hidden until you press Ctrl+Alt+B |
+| "Leave", "go away", "hide", "get off my screen" | Berry walks off and stays hidden until you press Ctrl+0 |
 | "I was kidding, go away", "ugh, fine, open Figma" | Finds the order inside the sentence |
 | "You're useless", "I'm smarter than you" | Argues back, and listens for your answer |
 | "Roast me" | You asked for it |

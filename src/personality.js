@@ -4,7 +4,7 @@ const LINES = {
   howareyou: ["I'm a penguin with a desk job. Living the dream.", 'Bored. Give me something to do.', 'Better than your tab count.'],
   thanks: ["I know, I'm great.", 'Finally, some respect.', "Don't get soft on me."],
   who: ["I'm {name}. I do the clicking so you don't have to."],
-  help: ['I open and close apps, open sites, google your questions, play Spotify, draft WhatsApps, set timers, change volume, take screenshots and lock the PC.'],
+  help: ['I open and close apps, open sites, google your questions, play Spotify, draft WhatsApps, set timers, remember your schedule, change volume, take screenshots and lock the PC.'],
   sleep: ['Finally. Wake me if something explodes.', 'Goodnight. Do not poke me.'],
   // Said before doing the job, when you keep calling.
   nagged: ["I'd rather listen to a song than you. But fine, I'll do it.", "You again? I was enjoying the silence. But fine, I'll do it.", "I'm starting to think you just like my voice. Fine, I'll do it.", "This is a lot of calls for someone with two working hands. Fine, I'll do it.", "I had plans, you know. They were juice. But fine, I'll do it."],
@@ -56,6 +56,15 @@ const LINES = {
   reminderSet: ["I'll remind you in {what}. Since you clearly won't."],
   timerAsk: ['For how long?'], timerDone: ["Time's up!", 'Ding. Timer is done.'],
   reminderDone: ['Reminder: {what}.'], timerNone: ['You have no timers running.'], timerCancelled: ['Timers cancelled.'], timerStatus: ['{what} left.'],
+  planSet: ["{what}, {when}. I'll remind you, since you clearly won't.", 'Fine. {what}, {when}. Written on my flipper.', '{what}, {when}. Got it. One of us has to be organized.'],
+  planGoogle: ["{what}, {when}. It's filled in on Google. You press Save, I supervise.", "{what}, {when}. Google Calendar is open. The Save button is all yours."],
+  planOne: ['One at a time. Which one goes to Google?'],
+  planWhen: ['When?', 'When should I bother you?'], planTime: ['{when}, sure. What time?'], planWhat: ['Remind you of what?'],
+  planPast: ["{when} is already gone. I'm a penguin, not a time machine. When, then?"],
+  planNone: ['Nothing{scope}. Suspicious.', 'You have nothing{scope}. Living the dream.'],
+  planLate: ['You missed one while I was off. {what}. It was for {when}.'],
+  planSure: ['Remove {what}? Yes or no.'], planGone: ['{what}, gone.'], planKept: ["Fine, it stays."], planWhich: ['Which one?'], planMissing: ["I don't have a reminder like \"{what}\"."],
+  noRepeat: ["I can't do repeating reminders yet. Give me one date and time."],
   waWho: ['Message who?'], waWhat: ['Saying what?'],
   waReady: ["Typed it out for {what}. You press send, I'm not taking the blame."],
   waUnknown: ['I don\'t have a number for "{what}". Pick them in WhatsApp, the message is ready.'],
@@ -88,6 +97,7 @@ const POLITE = { hello: 'Hello!', howareyou: "I'm well, thank you.", thanks: "Yo
   silence: "I didn't hear anything.", unknown: 'I heard "{text}", but I\'m not sure what you\'d like. Could you rephrase?', giveup: "Sorry, I couldn't work that out.",
   notyet: "I can't do that yet.", open: 'Opening {what}.', openbg: 'Opening {what} in the background.', routine: '{what} is on.', youtube: 'Searching YouTube for {what}.',
   close: 'Closed {what}.', closeNone: "{what} {verb} open.", google: 'Searching for {what}.', play: 'Playing {what}.', playAsk: 'What would you like to hear?', playNone: "I couldn't find {what}.", pause: 'Paused.', resume: 'Playing.',
+  planSet: "I'll remind you {when}: {what}.", planGoogle: '{what}, {when}. Google Calendar is open. Please press Save.', planOne: 'Which one should go to Google?', planPast: '{when} has already passed. When would you like it?', planNone: 'You have nothing scheduled{scope}.', planLate: 'You missed a reminder while I was closed: {what}. It was for {when}.',
   next: 'Next song.', previous: 'Previous song.', lock: 'Locking the PC.', timerSet: 'Timer set for {what}.', reminderSet: "I'll remind you in {what}.",
   timerDone: "Time's up!", break: "You've been working for {n}. How about a short break?", overload: "That's quite a lot at once.", insulted: "Sorry you feel that way.", waReady: 'Your message to {what} is ready to send.', who: "I'm {name}, your desktop helper." };
 const TAILED = new Set(['open', 'youtube', 'google', 'volume', 'screenshot', 'waOpen']);

@@ -1,5 +1,6 @@
 const { understand, remark, parseDuration, yesNo, isCancel, clean, bestMatch } = require('./commands');
 const { say } = require('./personality');
+const { parseWhen, stamp, sayWhen, dayName, midnight } = require('./when');
 
 const duration = (s) => {
   const part = (n, u) => (n ? `${n} ${u}${n === 1 ? '' : 's'}` : '');
@@ -76,14 +77,23 @@ class Brain {
       case 'screenshot': await a.screenshot(); return this.reply('screenshot');
       case 'lock': setTimeout(() => a.lock(), 1200); return this.reply('lock', 'idle');
       case 'timer.set': return this.timer(c);
-      case 'timer.cancel': return this.reply(a.timers.clear() ? 'timerCancelled' : 'timerNone', 'idle');
+      case 'timer.cancel': return this.reply(a.timers.clearTimers() ? 'timerCancelled' : 'timerNone', 'idle');
       case 'timer.status': { const s = a.timers.next(); return s ? this.reply('timerStatus', 'idle', { what: duration(s) }) : this.reply('timerNone', 'idle'); }
+      case 'plan.add': {
+        if (c.seconds) return this.keep(c.label, Date.now() + c.seconds * 1000, c.google);
+        const known = c.google && !c.when && c.label && this.findPlan(c.label, a.timers.reminders());
+        return known ? this.keep(known.label, known.at, true) : this.plan(c.label, c.when, c.google);
+      }
+      case 'plan.google': return this.toGoogle(c.pick);
+      case 'plan.list': return this.agenda(c);
+      case 'plan.cancel': return this.unplan(c);
+      case 'plan.repeat': return this.reply('noRepeat', 'confused');
       case 'whatsapp': return this.whatsapp(c);
       case 'chat.time': return { text: `It's ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}.`, mood: 'idle', listen: false };
       case 'chat.date': return { text: `It's ${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}.`, mood: 'idle', listen: false };
       case 'serious': return { text: this.line('serious'), mood: 'idle', listen: false };
       case 'react': return { ...this.reply(c.key, c.mood), item: c.item && (c.item === 'juice' || this.cfg.vices) ? c.item : undefined };
-      case 'chat.leave': return { ...this.reply('leaveAsked', 'annoyed', { how: this.cfg.hotkey ? `Press ${this.cfg.hotkey.replace(/CommandOrControl|Control/, 'Ctrl').replace(/\+/g, ' ')}` : 'Click my tray icon' }), leave: true, asked: true };
+      case 'chat.leave': return { ...this.reply('leaveAsked', 'annoyed', { how: this.cfg.hotkey ? `Press ${this.cfg.hotkey.replace(/CommandOrControl/, 'Control').replace(/\+/g, ' ')}` : 'Click my tray icon' }), leave: true, asked: true };
       case 'chat.sleep': return this.reply('sleep', 'sleeping');
       case 'chat.shutup': return this.reply('shutup', 'annoyed');
       case 'chat.roast': case 'chat.joke': case 'chat.who': case 'chat.help': case 'chat.thanks': case 'chat.hello': case 'chat.howareyou':
@@ -141,6 +151,49 @@ class Brain {
     });
   }
 
+  // Saves a reminder, asking for whatever is missing first. It stays with Berry unless you said Google.
+  plan(what, when, google) {
+    const read = (t, day) => parseWhen(/^\d{1,2}([:.]\d{2})?$/.test(t.trim()) ? 'at ' + t : t, new Date(), day);
+    if (!when) return this.ask('planWhen', {}, (t) => { const w = read(t); if (w) return this.plan(what, w, google); const s = parseDuration(t); return s ? this.keep(what, Date.now() + s * 1000, google) : null; });
+    if (!when.timed) return this.ask('planTime', { when: dayName(when.day) }, (t) => {
+      if (/\b(any ?time|whenever|doesnt matter|you (pick|choose|decide))\b/i.test(t.replace(/'/g, ''))) return this.plan(what, { ...when, minutes: 540, timed: true }, google);
+      const w = read(t, when.day); return w?.timed ? this.plan(what, w, google) : null;
+    });
+    if (!what) return this.ask('planWhat', {}, (t) => this.plan(t.replace(/^(?:remind me )?(?:to|about|that)\s+/i, ''), when, google));
+    const at = stamp(when.day, when.minutes);
+    if (at <= Date.now()) return this.ask('planPast', { when: sayWhen(at) }, (t) => { const w = read(t); return w ? this.plan(what, w, google) : null; });
+    return this.keep(what, at, google);
+  }
+  async keep(what, at, google) {
+    what = pretty(what || 'Reminder');
+    if (google) await this.actions.googleEvent(what, at); else this.lastPlan = this.actions.timers.addAt(at, what, true);
+    return this.reply(google ? 'planGoogle' : 'planSet', 'happy', { what, when: sayWhen(at) });
+  }
+  // Copies a reminder Berry already has to Google Calendar: the last one added, or the one you name.
+  toGoogle(pick) {
+    const l = this.actions.timers.reminders(), t = !pick && l.includes(this.lastPlan) ? this.lastPlan : l.length === 1 ? l[0] : null;
+    if (t) return this.keep(t.label, t.at, true);
+    if (!l.length) return this.ask('planWhat', {}, (x) => this.plan(x.replace(/^(?:to|about|that)\s+/i, ''), null, true));
+    return this.ask('planOne', {}, (x) => { const hit = this.findPlan(x, l); return hit ? this.keep(hit.label, hit.at, true) : this.reply('planMissing', 'confused', { what: x }); });
+  }
+  findPlan(what, l) { return bestMatch(what, l, (t) => t.label || '', 0.6)?.item || l.find((t) => (t.label || '').toLowerCase().includes(what.toLowerCase().replace(/^the | (?:reminder|task|one)$/g, ''))); }
+  agenda({ day, week }) {
+    const now = new Date(), from = day ? +day : 0, to = day ? +midnight(day, 1) : week ? +midnight(now, 7) : Infinity;
+    const l = this.actions.timers.reminders().filter((t) => t.at >= from && t.at < to), scope = day ? ' ' + dayName(day) : week ? ' in the next seven days' : '';
+    if (!l.length) return this.reply('planNone', 'idle', { scope });
+    const first = l.slice(0, 3).map((t) => `${pretty(sayWhen(t.at).replace(/^on /, ''))}, ${t.label || 'a reminder'}.`), more = l.length - first.length;
+    return { text: `${l.length === 1 ? 'One thing' : l.length + ' things'}${scope || ' coming up'}. ${first.join(' ')}${more ? ` And ${more} more.` : ''}`, mood: l.length > 3 ? 'shocked' : 'happy', listen: false };
+  }
+  unplan({ all, what }) {
+    const T = this.actions.timers, l = T.reminders(); if (!l.length) return this.reply('planNone', 'idle', { scope: '' });
+    const drop = (gone) => { T.remove(gone); return this.reply('planGone', 'idle', { what: gone.length === 1 ? gone[0].label || 'That reminder' : `All ${gone.length} reminders` }); };
+    const confirm = (gone) => this.ask('planSure', { what: gone.length === 1 ? `"${gone[0].label || 'a reminder'}", ${sayWhen(gone[0].at)}` : `all ${gone.length} reminders` }, (t) => { const y = yesNo(t); return y === true ? drop(gone) : y === false ? this.reply('planKept', 'idle') : null; });
+    if (all) return confirm(l);
+    if (!what) return l.length === 1 ? confirm(l) : this.ask('planWhich', {}, (t) => this.unplan({ what: t }));
+    const hit = this.findPlan(what, l);
+    return hit ? confirm([hit]) : this.reply('planMissing', 'confused', { what });
+  }
+
   async whatsapp(c) {
     if (!c.to) return this.ask('waWho', {}, (t) => this.whatsapp({ ...c, to: t.replace(/^(?:to|message|text)\s+/i, '') }));
     if (!c.message) return this.ask('waWhat', {}, (t) => this.whatsapp({ ...c, message: t }));
@@ -153,6 +206,7 @@ class Brain {
   breakTime() { return { ...this.reply('break', 'happy', { n: this.cfg.breakHours === 1 ? 'an hour' : `${this.cfg.breakHours} hours` }), item: 'juice' }; }
   walkOff() { return { ...this.reply('walkOff', 'annoyed'), leave: true }; }
   timerDone(t) {
+    if (t.reminder && Date.now() - t.at > 120000) return this.reply('planLate', 'shocked', { what: t.label || 'a reminder', when: sayWhen(t.at) });
     return t.reminder && t.label ? this.reply('reminderDone', 'happy', { what: t.label }) : this.reply('timerDone', 'happy');
   }
 }
