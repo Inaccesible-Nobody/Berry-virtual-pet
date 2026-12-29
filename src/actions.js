@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const { bestMatch, plain, score } = require('./commands');
+const { bestMatch, plain } = require('./commands');
 
 const SITES = { youtube: 'https://www.youtube.com', gmail: 'https://mail.google.com', google: 'https://www.google.com', 'google drive': 'https://drive.google.com', drive: 'https://drive.google.com',
   'google docs': 'https://docs.google.com', 'google sheets': 'https://sheets.google.com', 'google maps': 'https://maps.google.com', maps: 'https://maps.google.com', 'google calendar': 'https://calendar.google.com',
@@ -11,16 +11,6 @@ const SITES = { youtube: 'https://www.youtube.com', gmail: 'https://mail.google.
 const ALIASES = { chrome: 'google chrome', 'vs code': 'visual studio code', vscode: 'visual studio code', code: 'visual studio code', explorer: 'file explorer', files: 'file explorer', edge: 'microsoft edge', calc: 'calculator', 'what sapp': 'whatsapp', 'whats app': 'whatsapp' };
 const PLACES = { downloads: 'downloads', documents: 'documents', pictures: 'pictures', desktop: 'desktop', music: 'music', videos: 'videos' };
 const KEYS = { next: 176, previous: 177, pause: 179, resume: 179 };
-
-// Drops bracketed asides (birth dates, pronunciations) and keeps it short enough to say out loud.
-function shorten(text, max = 220) {
-  let t = text.replace(/\s+/g, ' '), before;
-  do { before = t; t = t.replace(/\s*\([^()]*\)/g, ''); } while (t !== before);
-  t = t.replace(/\s+([,.;])/g, '$1').trim();
-  if (t.length <= max) return t;
-  const cut = t.slice(0, max), stop = cut.lastIndexOf('. ');
-  return stop > 30 ? cut.slice(0, stop + 1) : cut.replace(/[,;]?\s+\S*$/, '') + '…';
-}
 
 // io = { openUrl, openPath, folder(name), capture(file) }: supplied by Electron, or faked in tests.
 class Actions {
@@ -75,24 +65,6 @@ class Actions {
     return missing;
   }
   google(q) { return this.io.openUrl('https://www.google.com/search?q=' + encodeURIComponent(q)); }
-  // A short answer from Wikipedia, or null when it has no page that is clearly about the subject.
-  async lookup(subject) {
-    const q = new URLSearchParams({ action: 'query', format: 'json', formatversion: 2, generator: 'search', gsrsearch: subject, gsrlimit: 3, prop: 'extracts|pageprops', ppprop: 'disambiguation', exintro: 1, explaintext: 1, exsentences: 2, exlimit: 3 });
-    try {
-      const signal = AbortSignal.timeout(5000);
-      let found;
-      // Wikipedia's search sometimes answers with nothing for a page that exists, so an empty reply gets two more tries.
-      for (let i = 0; i < 3 && !found?.length; i++) {
-        if (i) await new Promise((done) => setTimeout(done, 300));
-        const r = await (this.io.fetch || fetch)('https://en.wikipedia.org/w/api.php?' + q, { headers: { 'User-Agent': 'desktop-pet/1.0' }, signal });
-        if (!r.ok) return null;
-        found = (await r.json()).query?.pages;
-      }
-      const pages = (found || []).filter((p) => p.extract && !p.pageprops).sort((x, y) => x.index - y.index);
-      const page = pages.map((p) => ({ p, s: score(subject, p.title.replace(/\s*\(.*\)$/, '')) })).filter((x) => x.s >= 0.84).sort((x, y) => y.s - x.s || x.p.index - y.p.index)[0]?.p;
-      return page ? shorten(page.extract) : null;
-    } catch { return null; }
-  }
   youtube(q) { return this.io.openUrl('https://www.youtube.com/results?search_query=' + encodeURIComponent(q)); }
   whatsapp(phone, message) { return this.io.openUrl(`whatsapp://send?${phone ? `phone=${phone}&` : ''}text=${encodeURIComponent(message)}`); }
 
@@ -120,4 +92,4 @@ class Actions {
     return file;
   }
 }
-module.exports = { Actions, shorten };
+module.exports = { Actions };

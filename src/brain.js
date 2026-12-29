@@ -54,11 +54,7 @@ class Brain {
       }
       case 'open': return this.open(c);
       case 'google': await a.google(c.query); return this.reply('google', 'happy', { what: c.query });
-      case 'question': {
-        const answer = c.subject && await a.lookup(c.subject);
-        if (answer) return { text: `Wikipedia says: ${answer}`, mood: 'happy', listen: false };
-        await a.google(c.query); return this.reply('google', 'happy', { what: c.query[0].toLowerCase() + c.query.slice(1) });
-      }
+      case 'question': await a.google(c.query); return this.reply('google', 'happy', { what: c.query[0].toLowerCase() + c.query.slice(1) });
       case 'youtube': await a.youtube(c.query); return this.reply('youtube', 'happy', { what: c.query });
       case 'music.play': return c.query ? this.play(c) : this.ask('playAsk', {}, (t) => this.play({ query: t.replace(/^play\s+/i, ''), kind: 'track' }));
       case 'music.pause': case 'music.resume': case 'music.next': case 'music.previous': {

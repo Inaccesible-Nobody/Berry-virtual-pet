@@ -4,7 +4,7 @@ const LINES = {
   howareyou: ["I'm a penguin with a desk job. Living the dream.", 'Bored. Give me something to do.', 'Better than your tab count.'],
   thanks: ["I know, I'm great.", 'Finally, some respect.', "Don't get soft on me."],
   who: ["I'm {name}. I do the clicking so you don't have to."],
-  help: ['I open apps and sites, answer questions, search the web, play Spotify, draft WhatsApps, set timers, change volume, take screenshots and lock the PC.'],
+  help: ['I open apps and sites, google your questions, play Spotify, draft WhatsApps, set timers, change volume, take screenshots and lock the PC.'],
   sleep: ['Finally. Wake me if something explodes.', 'Goodnight. Do not poke me.'],
   shutup: ['Fine. Your loss.', 'Wow. Okay.'],
   cancel: ['Fine, forgotten.', 'Cool, we never spoke of it.', 'Cancelled. Very decisive.'],

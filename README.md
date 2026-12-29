@@ -20,7 +20,7 @@ A sarcastic penguin for your Windows desktop. It sips mango juice, does what you
 | "Let's get the work mode on" | Opens everything in your Work mode routine |
 | "Open Figma", "open Chrome in the background" | Opens an app or site |
 | "Play Blinding Lights by The Weeknd", "pause", "next song" | Controls Spotify |
-| "Who is Virat Kohli?", "what is a black hole?" | Says a short answer from Wikipedia, or opens Google |
+| "Who is Virat Kohli?", "how tall is Mount Everest?" | Opens the Google results |
 | "Search for cheap flights to Goa" | Opens Google results |
 | "Search YouTube for lo-fi beats" | Opens YouTube results |
 | "Text Mom I'll be late" | Types the message in WhatsApp. You press Send |

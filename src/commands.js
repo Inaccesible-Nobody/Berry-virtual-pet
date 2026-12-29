@@ -178,13 +178,8 @@ function parse(text, { name = '', contacts = [], routines = [] } = {}) {
   if ((m = t.match(/^(?:google|search(?: (?:on )?google| (?:on )?the web| (?:on )?the internet| online| up)?(?: for)?|look up)\s+(.+)$/i))) return { intent: 'google', query: m[1].replace(/\s+(?:on|in) (?:google|the web|the internet)$|\s+online$/i, '') };
   // Questions. Anything about Berry itself, the clock or the calendar is small talk, handled below.
   const local = /\b(you|youre|your|yourself|what the hell|whats up|commands)\b/.test(p) || /\bwhat(s| is)? (the |todays |is )?(time|date|day)( is it)?( now| right now| today)?$/.test(p);
-  if (!local && ((m = t.match(/^tell me about\s+(.+)$/i)) || /^(who|whos|whom|whose|what|whats|when|whens|where|wheres|why|how|hows|which|is|are|was|were|does|did|will|has|do (?:i|we|they|people)) \S+/.test(p))) {
-    const s = m || t.match(/^(?:who(?:'s| is| was| are| were)|what(?:'s| is| was| are| were))\s+(.+)$/i);
-    const live = /\b(time|weather|temperature|price|cost|score|news|latest|today|tonight|tomorrow|now|current|near|my)\b/.test(p);
-    // "Who is the president of France" wants a name, and an encyclopedia page would only describe the job.
-    const subject = s && !live && !/^who\b.*?\bthe\b/i.test(t) ? s[1].replace(/^(?:a|an|the)\s+/i, '') : null;
-    return { intent: 'question', query: t, subject };
-  }
+  if ((m = t.match(/^tell me about\s+(.+)$/i)) && !local) return { intent: 'google', query: m[1] };
+  if (!local && /^(who|whos|whom|whose|what|whats|when|whens|where|wheres|why|how|hows|which|is|are|was|were|does|did|will|has|do (?:i|we|they|people)) \S+/.test(p)) return { intent: 'question', query: t };
 
   // Small talk and reactions
   if (/^(go away|get lost|take (a|your) (break|rest)|go (and )?(rest|take a break|get some rest)|you can (go|rest)( now)?|leave( me alone)?|bye|goodbye|see you)\b/.test(p)) return { intent: 'chat.leave' };
