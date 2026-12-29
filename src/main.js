@@ -25,7 +25,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: t
 if (!app.requestSingleInstanceLock()) app.quit(); else app.whenReady().then(start);
 
 let voice, life, room, away = false, hiddenByUser = false, desktopShowing = false, roomClients = 0;
-let pet, prefs, tray, settings, brain, speech, spotify, helper, timers, busy = false, dragging = null, glide = null, hotkeyOk = true, quitting = false, asleep = false, dismissed = false, walkingOff = false;
+let pet, prefs, tray, settings, brain, speech, spotify, helper, timers, busy = false, dragging = null, glide = null, hotkeyOk = true, typeKeyOk = true, quitting = false, asleep = false, dismissed = false, walkingOff = false;
 
 const send = (channel, ...args) => { if (pet && !pet.isDestroyed()) pet.webContents.send(channel, ...args); };
 
@@ -68,18 +68,20 @@ function start() {
   const actions = new Actions({ settings, helper, spotify, timers, io: {
     openUrl, folder: (n) => app.getPath(n),
     openPath: async (p) => { if (DRY) return console.log('[dry] path', p); const err = await shell.openPath(p); if (err) throw new Error(err); },
-    capture,
+    capture, cacheSize, clearCache,
   } });
   brain = new Brain({ settings, actions });
   life = brain.life = new Life({ settings, emit: (what, item) => whenPetReady(() => {
     if (what === 'item') send('item', item);
     else if (what === 'break') { const r = brain.breakTime(); new Notification({ title: settings.data.name, body: r.text }).show(); if (dismissed) return; callBack(false); send('say', { ...r, chime: true }); }
+    else if (what === 'cache' && !dismissed && !away && !asleep) { const mb = cacheSize(); if (mb >= CACHE_LIMIT) { settings.update({ cacheAsked: Date.now() }); send('say', brain.offerClean(mb)); } }
     else if (what === 'walkoff' && !asleep) send('say', brain.walkOff());
   }) });
   every(() => life.tick(30, { idle: powerMonitor.getSystemIdleTime(), busy, away }), 30000);
   room = new RoomLink({ key: roomKey(), onAct: roomAct, onCount: (n) => { roomClients = n; settle(); if (prefs && !prefs.isDestroyed()) prefs.webContents.send('settings', status()); } });
   room.start();
   watchDesktop();
+  every(() => { const s = timers.next(true); if (s && s <= 20 && !dismissed) warmVoice(); }, 5000); // so a reminder is spoken on time
   actions.scan().catch((e) => console.error('[apps]', e.message));
 
   rehearse().catch((e) => console.error('[voice]', e.message));
@@ -204,6 +206,17 @@ function wander() {
   }, 20000);
 }
 
+// ---- the cache: saved voice lines and page files, all of which Berry can make again. Never settings, reminders or models. ----
+const CACHE_LIMIT = Number(process.env.PET_CACHE_MB) || 100, TEMP = ['Cache', 'Code Cache'];
+function cacheSize() {
+  const size = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }).reduce((n, f) => { const p = path.join(d, f.name); try { return n + (f.isDirectory() ? size(p) : fs.statSync(p).size); } catch { return n; } }, 0); } catch { return 0; } };
+  return Math.round((voice.size() + TEMP.reduce((n, d) => n + size(path.join(app.getPath('userData'), d)), 0)) / 1048576);
+}
+async function clearCache() {
+  const before = cacheSize(); voice.clear(); await session.defaultSession.clearCache(); await session.defaultSession.clearCodeCaches({});
+  return Math.max(0, before - cacheSize());
+}
+
 async function capture(file) {
   const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
   const size = { width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor) };
@@ -230,21 +243,28 @@ async function ensureSpeech() {
     send('say', { text: "I can hear you now. Click me and say something.", mood: 'happy', listen: false });
     return true;
   }
-  speech.start().then(() => usesKokoro() && voice.start()).catch(() => {}); // one after the other, to keep startup light
-  return true;
+  return true; // the models load when you call, not before: see getReady()
 }
 
+// Hearing first, because it is needed first. Both take a couple of seconds, which pass while you are still talking.
+const getReady = () => { if (speech.installed()) speech.start().catch(() => {}).then(warmVoice); };
+const warmVoice = () => { if (usesKokoro() && settings.data.replyMode !== 'bubble' && voice.installed()) { voice.start().catch(() => {}); voice.calm(false); } };
+
+const talk = () => (away || hiddenByUser || walkingOff ? callBack(true) : send('listen'));
+function typeCommand() {
+  if (walkingOff) { clearInterval(glide); glide = null; walkingOff = false; }
+  away = hiddenByUser = dismissed = false; desktopShowing = false; settle(); pet.show(); pet.focus(); send('type'); warmVoice();
+}
 function applyHotkey() {
   globalShortcut.unregisterAll();
-  hotkeyOk = true;
-  if (!settings.data.hotkey) return;
-  try { hotkeyOk = globalShortcut.register(settings.data.hotkey, () => (away || hiddenByUser || walkingOff ? callBack(true) : send('listen'))); } catch { hotkeyOk = false; }
+  const take = (keys, fn) => { if (!keys) return true; try { return globalShortcut.register(keys, fn); } catch { return false; } };
+  hotkeyOk = take(settings.data.hotkey, talk); typeKeyOk = settings.data.typeKey !== settings.data.hotkey && take(settings.data.typeKey, typeCommand);
 }
 function menu() {
   const s = settings.data;
   return Menu.buildFromTemplate([
-    { label: away ? `Call ${s.name} back` : 'Talk', click: () => (away || hiddenByUser || walkingOff ? callBack(true) : send('listen')) },
-    { label: 'Type a command', click: () => { away = hiddenByUser = dismissed = false; desktopShowing = false; settle(); pet.show(); send('type'); } },
+    { label: away ? `Call ${s.name} back` : 'Talk', accelerator: s.hotkey || undefined, registerAccelerator: false, click: talk },
+    { label: 'Type a command', accelerator: s.typeKey || undefined, registerAccelerator: false, click: typeCommand },
     { type: 'separator' },
     { label: 'Speak replies out loud', type: 'checkbox', checked: s.replyMode !== 'bubble', click: (i) => change({ replyMode: i.checked ? 'both' : 'bubble' }) },
     { label: 'Wander around', type: 'checkbox', checked: s.wander, click: (i) => change({ wander: i.checked }) },
@@ -262,7 +282,7 @@ function createTray() {
 function change(patch) {
   const before = settings.data;
   const now = settings.update(patch);
-  if (now.hotkey !== before.hotkey) applyHotkey();
+  if (now.hotkey !== before.hotkey || now.typeKey !== before.typeKey) applyHotkey();
   if (now.name !== before.name) tray.setToolTip(now.name);
   if (now.startWithWindows !== before.startWithWindows) app.setLoginItemSettings({ openAtLogin: now.startWithWindows, path: process.execPath, args: app.isPackaged ? [] : [`"${app.getAppPath()}"`] });
   if (now.voice !== before.voice && usesKokoro() && voice.installed()) voice.start().catch(() => {});
@@ -270,7 +290,7 @@ function change(patch) {
   if (prefs && !prefs.isDestroyed()) prefs.webContents.send('settings', status());
   return status();
 }
-const status = () => ({ settings: settings.data, spotifyConnected: spotify.connected, redirect: REDIRECT, hotkeyOk, speech: speech.state, speechInstalled: speech.installed(), voices: voice.installed() ? VOICES : [], roomConnected: roomClients > 0 });
+const status = () => ({ settings: settings.data, spotifyConnected: spotify.connected, redirect: REDIRECT, hotkeyOk, typeKeyOk, speech: speech.state, speechInstalled: speech.installed(), voices: voice.installed() ? VOICES : [], roomConnected: roomClients > 0 });
 const usesKokoro = () => !settings.data.voice.startsWith('windows:');
 
 function openPrefs() {
@@ -306,7 +326,7 @@ on('open-dashboard', () => openUrl('https://developer.spotify.com/dashboard'));
 handle('status', status);
 handle('save', change);
 handle('can-listen', async () => {
-  if (speech.state !== 'off') { if (usesKokoro() && voice.installed()) voice.start().catch(() => {}); return true; } // get the voice ready while you talk
+  if (speech.installed() && voice.installed()) { getReady(); return true; }
   return ensureSpeech();
 });
 const wait = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('too slow')), ms))]);
@@ -314,19 +334,20 @@ const wait = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() =>
 const speed = () => +(settings.data.voiceSpeed / settings.data.voicePitch).toFixed(3);
 handle('speak', async (text) => {
   if (!usesKokoro() || !voice.installed()) return null;
-  try { return await wait(voice.speak(String(text).slice(0, 400), settings.data.voice, speed()), 20000); } catch (e) { console.error('[voice]', e.message); return null; }
+  try { voice.calm(false); return await wait(voice.speak(String(text).slice(0, 400), settings.data.voice, speed()), 20000); } catch (e) { console.error('[voice]', e.message); return null; }
 });
 handle('save-room', saveRoom);
 // From the moment you send Berry away, reminders stop calling it back.
 const reply = async (text) => { const r = await brain.handle(text); dismissed = Boolean(r.asked); return r; };
 handle('typed', (text) => reply(String(text).slice(0, 1000)));
-// Records Berry's stock lines one at a time while nothing else is going on, so they play without a wait.
+// Records Berry's stock lines so they play without a wait. Only while you are away from a plugged-in PC, one every ten seconds, at low priority.
+const REST = Number(process.env.PET_REST) || 180; // seconds away before he starts
 async function rehearse() {
   const { sentences } = await import('./ui/sentences.mjs'), parts = [...new Set(fixedLines().flatMap(sentences))];
   every(() => {
-    if (busy || voice.state !== 'ready' || voice.jobs.size || speech.jobs.size || !usesKokoro() || powerMonitor.isOnBatteryPower()) return;
-    const next = parts.find((l) => !voice.has(l, settings.data.voice, speed())); if (next) voice.speak(next, settings.data.voice, speed()).catch(() => {});
-  }, 4000);
+    if (busy || voice.jobs.size || speech.jobs.size || !usesKokoro() || !voice.installed() || powerMonitor.isOnBatteryPower() || powerMonitor.getSystemIdleTime() < REST) return;
+    const next = parts.find((l) => !voice.has(l, settings.data.voice, speed())); if (next) { voice.start().catch(() => {}); voice.calm(true); voice.speak(next, settings.data.voice, speed()).catch(() => {}); }
+  }, 10000);
 }
 handle('heard', async (audio) => {
   if (!(audio instanceof Float32Array) || audio.length > 16000 * 30) throw new Error('Bad audio');

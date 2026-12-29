@@ -44,14 +44,14 @@ async function respond(r) {
   setState('talking');
   const reading = Math.max(3500, r.text.length * 75);
   // Voice-only mode still shows questions, so you know it is waiting for an answer.
-  // The bubble and the pose wait for the voice, and the words appear as they are said. A very late voice does not hold them up forever.
+  // The bubble and the pose wait for the voice, and the words appear as they are said. Until then it shows three dots.
   let revealed = false, whole = false;
   const reveal = (text = r.text) => {
     if (whole || mine !== turn) return; whole = text === r.text;
     if (revealed) { if (cfg.replyMode !== 'voice' || r.listen) bubble.textContent = text; return; }
     revealed = true; mood(r.mood || 'happy'); if (cfg.replyMode !== 'voice' || r.listen) show(text, 0); else bubble.hidden = true;
   };
-  if (cfg.replyMode === 'bubble') reveal(); else setTimeout(() => { if (!revealed) reveal(); }, 6000);
+  if (cfg.replyMode === 'bubble') reveal(); else setTimeout(() => { if (!revealed && mine === turn && (bubble.hidden || bubble.textContent !== '…')) { mood('thinking'); show('…', 0); } }, 350);
   if (r.chime) { chime(); await new Promise((f) => setTimeout(f, 700)); }
   if (cfg.replyMode !== 'bubble') await voice.speak(r.text, reveal); else if (r.listen) await new Promise((f) => setTimeout(f, Math.min(1800, reading / 2)));
   if (mine !== turn) return;

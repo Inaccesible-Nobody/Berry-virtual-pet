@@ -1,4 +1,5 @@
 const { utilityProcess } = require('electron');
+const os = require('node:os');
 const path = require('node:path');
 
 // Runs a speech model in its own process, and frees its memory after a quiet spell.
@@ -27,6 +28,8 @@ class ModelProcess {
     clearTimeout(this.idle); await this.start(); clearTimeout(this.idle);
     return new Promise((resolve, reject) => { const id = ++this.id; this.jobs.set(id, { resolve, reject }); this.proc.postMessage({ id, ...job }); });
   }
+  // Background work gives way to whatever you are doing.
+  calm(on) { try { if (this.proc?.pid) os.setPriority(this.proc.pid, on ? os.constants.priority.PRIORITY_LOW : os.constants.priority.PRIORITY_NORMAL); } catch {} }
   rest() { clearTimeout(this.idle); this.idle = setTimeout(() => { if (!this.jobs.size) this.stop(); }, this.idleMs); }
   stop() { this.proc?.kill(); }
 }

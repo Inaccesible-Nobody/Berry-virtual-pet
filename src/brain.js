@@ -84,6 +84,7 @@ class Brain {
         const known = c.google && !c.when && c.label && this.findPlan(c.label, a.timers.reminders());
         return known ? this.keep(known.label, known.at, true) : this.plan(c.label, c.when, c.google);
       }
+      case 'cache': { const mb = a.io.cacheSize(); return mb < 1 ? this.reply('cacheEmpty', 'idle') : this.askClean('cacheAsk', mb); }
       case 'plan.google': return this.toGoogle(c.pick);
       case 'plan.list': return this.agenda(c);
       case 'plan.cancel': return this.unplan(c);
@@ -150,6 +151,15 @@ class Brain {
       return s ? set(s) : null;
     });
   }
+
+  // Nothing is deleted without a clear yes.
+  askClean(key, n, until = Infinity) {
+    return this.ask(key, { n, how: this.cfg.hotkey ? `Press ${this.cfg.hotkey.replace(/\+/g, ' ')}` : 'Click me' }, async (t) => {
+      const y = Date.now() < until ? yesNo(t) : null; return y === true ? this.reply('cacheGone', 'happy', { n: await this.actions.io.clearCache() }) : y === false ? this.reply('cacheKept', 'idle') : null;
+    });
+  }
+  // Berry brings it up himself. The microphone stays off until you call.
+  offerClean(n) { return { ...this.askClean('cacheOffer', n, Date.now() + 15 * 60000), listen: false }; }
 
   // Saves a reminder, asking for whatever is missing first. It stays with Berry unless you said Google.
   plan(what, when, google) {

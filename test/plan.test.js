@@ -59,3 +59,17 @@ test('bubble words keep pace with the voice', async () => {
   const { trim, pace } = await import('../src/ui/pace.mjs'), rate = 24000, a = new Float32Array(rate * 2); for (let i = rate * 0.25; i < rate * 1.5; i++) a[i] = 0.3; const [x, y] = trim(a, rate); assert.ok(Math.abs(x / rate - 0.23) < 0.01); assert.ok(Math.abs(y / rate - 1.68) < 0.01);
   assert.deepEqual(trim(new Float32Array(100), rate), [0, 100]); const line = "Fine. I'll do it, then.", w = pace(line); assert.equal(w[0].at, 0); assert.ok(w.every((q, i) => !i || q.at > w[i - 1].at) && w.at(-1).at < 1); assert.equal(line.slice(0, w.at(-1).end), line);
 });
+test('clears the cache only after a yes', async () => {
+  let cleared = 0; const io = { cacheSize: () => 42, clearCache: async () => { cleared++; return 40; } }, b = new Brain({ settings: { data: { name: 'Berry', roastLevel: 2, contacts: [], routines: [], hotkey: 'Control+0' } }, actions: { io } });
+  let r = await b.handle('clear your cache'); assert.ok(r.listen); assert.match(r.text, /42/); await b.handle('no'); assert.equal(cleared, 0); await b.handle('yes'); assert.equal(cleared, 0, 'a stray yes does nothing');
+  await b.handle('Berry, clean up your cache files'); r = await b.handle('yes please'); assert.equal(cleared, 1); assert.match(r.text, /40/);
+  r = b.offerClean(120); assert.equal(r.listen, false); assert.match(r.text, /120.*Control 0/); await b.handle('yes'); assert.equal(cleared, 2); assert.notEqual(u('clear chrome cache').intent, 'cache');
+});
+test('checks the cache once a day and waits a week after offering', () => {
+  const { Life } = require('../src/life'), settings = { data: {} }, l = new Life({ settings, emit() {} }), d = 864e5; assert.ok(l.cacheDue(100 * d)); assert.ok(!l.cacheDue(100.5 * d)); assert.ok(l.cacheDue(101 * d)); settings.data.cacheAsked = 101 * d; assert.ok(!l.cacheDue(107 * d)); assert.ok(l.cacheDue(108.1 * d));
+});
+test('long sentences are spoken in parts, with every word kept', async () => {
+  const { sentences } = await import('../src/ui/sentences.mjs'); const { LINES } = require('../src/personality');
+  const help = sentences(LINES.help[0]); assert.ok(help.length > 2 && help[0].length < 75, help.join(' | ')); for (const l of Object.values(LINES).flat()) assert.equal(sentences(l).join(' ').replace(/\s+/g, ' '), l.replace(/\s+/g, ' ').trim(), l);
+  assert.deepEqual(sentences('It is 10:30, and 1,000 fish.'), ['It is 10:30, and 1,000 fish.']);
+});

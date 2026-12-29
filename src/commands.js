@@ -99,6 +99,7 @@ const label = (s) => {
 
 function parsePlan(t, p, now) {
   let m;
+  if (/^(clear|clean|delete|empty|wipe|remove|free|flush|reset)\b.*\b(cache|cash|temp(orary)? files|junk( files)?)\b/.test(p) && !/\b(chrome|browser|windows|pc|edge|recycle)\b/.test(p) || /^how (big|large|much) is (your|the) (cache|cash)\b/.test(p)) return { intent: 'cache' };
   const LIST = '(?:schedule|tasks?|task list|reminders?|to-?\\s?do(?:s| list)?|agenda|calendar|plans?|list)';
   // Taking something off
   if (/^(cancel|clear|remove|delete|drop|forget)\b/.test(p) && /\b(reminders?|tasks?|schedule|to ?do( list)?|agenda)\b/.test(p)) {
@@ -277,7 +278,7 @@ function parse(text, { name = '', contacts = [], routines = [], now = new Date()
 
 // ---- casual sentences ----
 const isJob = (c) => !/^(silence|unknown|react|question|notyet|serious)$/.test(c.intent) && (!c.intent.startsWith('chat.') || /^chat\.(leave|sleep|shutup|time|date|roast|joke)$/.test(c.intent));
-const STARTS = /\b(?:open|launch|close|quit|play|pause|resume|skip|search|google|look up|add (?:this|that|it|an?|the|my)|schedule an?|set (?:a|an|the)|remind me|mute|unmute|volume|turn (?:it|the)|take a|lock|go away|go to (?:sleep|bed)|get (?:out|off|lost)|leave|hide|shut up|be quiet)\b/gi;
+const STARTS = /\b(?:open|launch|close|quit|play|pause|resume|skip|search|google|look up|clear (?:your|the)|add (?:this|that|it|an?|the|my)|schedule an?|set (?:a|an|the)|remind me|mute|unmute|volume|turn (?:it|the)|take a|lock|go away|go to (?:sleep|bed)|get (?:out|off|lost)|leave|hide|shut up|be quiet)\b/gi;
 // Only words that lead into an order count, so "I need to leave" is not one but "I was kidding just leave" is.
 const LEADS = /\b(?:you to|(?:can|could|would|will) you|please|and|then|now|just|kidding|joking|ok|okay|fine|so|but|sorry|lets|alright|well|serious|seriously|anyway|actually|already|bro|dude|man|buddy|berry|whatever|ugh|hey|listen|look|yeah|yes|no|nah)$/;
 const REFUSED = /\b(?:dont|do not|didnt|never|not|wont|cant)(?: (?:want|need|ask|asked|tell|told|like|have))?(?: you)?(?: to| just)?$/;

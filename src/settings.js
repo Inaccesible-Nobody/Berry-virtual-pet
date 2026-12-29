@@ -14,6 +14,8 @@ const DEFAULTS = {
   vices: true,                // beer and cigarettes as well as juice
   micId: 'auto',
   hotkey: 'Control+0',
+  typeKey: 'Control+1',
+  cacheAsked: 0,
   hotkeyMoved: true,          // the shortcut used to be Ctrl+Alt+B; see below
   size: 'small',              // small | medium | large
   wander: true,
@@ -38,6 +40,8 @@ const RULES = {
   useRoom: Boolean,
   micId: (v) => str(v, 300) || 'auto',
   hotkey: (v) => str(v, 60),
+  typeKey: (v) => str(v, 60),
+  cacheAsked: (v) => Math.max(0, Number(v) || 0),
   hotkeyMoved: () => true,
   size: (v) => (['small', 'medium', 'large'].includes(v) ? v : 'small'),
   wander: Boolean,

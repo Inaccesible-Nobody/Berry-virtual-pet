@@ -21,8 +21,7 @@ function render(s) {
   document.title = `${c.name} settings`;
   fields.forEach((f) => { if (f !== document.activeElement || f.type === 'checkbox') f.type === 'checkbox' ? (f.checked = c[f.dataset.key]) : (f.value = c[f.dataset.key]); });
   $('roastText').textContent = ATTITUDE[c.roastLevel];
-  $('hotkey').value = c.hotkey.replace('Control', 'Ctrl').replaceAll('+', ' + ') || 'None';
-  $('hotkeyText').textContent = s.hotkeyOk ? 'Click the box, then press keys. Backspace clears it.' : 'Another app is using this shortcut. Pick a different one.';
+  for (const k of ['hotkey', 'typeKey']) { $(k).value = c[k].replace('Control', 'Ctrl').replaceAll('+', ' + ') || 'None'; $(k + 'Text').textContent = s[k + 'Ok'] ? 'Click the box, then press keys. Backspace clears it.' : 'This shortcut is already in use. Pick a different one.'; }
   $('roomState').textContent = s.roomConnected ? 'Connected. The room wallpaper is running.' : 'Not connected yet.';
   $('redirect').textContent = s.redirect;
   $('spState').textContent = s.spotifyConnected ? 'Connected. Ask for any song.' : 'Not connected. Song requests open in Spotify search until you connect.';
@@ -59,12 +58,12 @@ $('saveRoom').addEventListener('click', async () => { $('saveRoom').disabled = t
 let sure; // the first click asks, the second one quits
 $('quit').addEventListener('click', () => { if (sure) return api.send('quit'); $('quit').textContent = 'Yes, quit'; sure = setTimeout(() => { sure = null; $('quit').textContent = 'Quit'; }, 4000); });
 
-$('hotkey').addEventListener('keydown', (e) => {
+for (const id of ['hotkey', 'typeKey']) $(id).addEventListener('keydown', (e) => {
   if (e.key === 'Tab') return; e.preventDefault();
-  if (e.key === 'Backspace') return save({ hotkey: '' });
+  if (e.key === 'Backspace') return save({ [id]: '' });
   const key = e.code === 'Space' ? 'Space' : /^Key[A-Z]$/.test(e.code) ? e.code[3] : /^Digit\d$/.test(e.code) ? e.code[5] : /^F\d+$/.test(e.code) ? e.code : null;
   const mods = [e.ctrlKey && 'Control', e.altKey && 'Alt', e.shiftKey && 'Shift'].filter(Boolean);
-  if (key && (mods.length || key[0] === 'F' && key.length > 1)) save({ hotkey: [...mods, key].join('+') });
+  if (key && (mods.length || key[0] === 'F' && key.length > 1)) save({ [id]: [...mods, key].join('+') });
 });
 
 $('spDash').addEventListener('click', () => api.send('open-dashboard'));

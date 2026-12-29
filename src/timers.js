@@ -17,7 +17,7 @@ class Timers {
   add(seconds, label, reminder) { return this.addAt(Date.now() + seconds * 1000, label, reminder); }
   addAt(at, label, reminder) { const t = { at, label, reminder }; this.list.push(t); this.arm(t); this.save(); return t; }
   reminders() { return this.list.filter((t) => t.reminder).sort((a, b) => a.at - b.at); }
-  next() { const l = this.list.some((t) => !t.reminder) ? this.list.filter((t) => !t.reminder) : this.list; return l.length ? Math.max(1, Math.round((Math.min(...l.map((t) => t.at)) - Date.now()) / 1000)) : null; }
+  next(any = false) { const l = !any && this.list.some((t) => !t.reminder) ? this.list.filter((t) => !t.reminder) : this.list; return l.length ? Math.max(1, Math.round((Math.min(...l.map((t) => t.at)) - Date.now()) / 1000)) : null; }
   remove(gone) { for (const t of gone) { clearTimeout(this.handles.get(t)); this.handles.delete(t); } this.list = this.list.filter((t) => !gone.includes(t)); this.save(); return gone.length; }
   clearTimers() { return this.remove(this.list.filter((t) => !t.reminder)); } // never touches reminders
   clear() { return this.remove([...this.list]); }

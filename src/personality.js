@@ -57,6 +57,8 @@ const LINES = {
   timerAsk: ['For how long?'], timerDone: ["Time's up!", 'Ding. Timer is done.'],
   reminderDone: ['Reminder: {what}.'], timerNone: ['You have no timers running.'], timerCancelled: ['Timers cancelled.'], timerStatus: ['{what} left.'],
   planSet: ["{what}, {when}. I'll remind you, since you clearly won't.", 'Fine. {what}, {when}. Written on my flipper.', '{what}, {when}. Got it. One of us has to be organized.'],
+  cacheAsk: ['{n} megabytes of my old voice lines and leftovers. Clear it? Yes or no.'], cacheOffer: ["My cache is {n} megabytes of me talking. Want it cleared? {how} and say yes."],
+  cacheGone: ['Gone. {n} megabytes lighter. I may be a bit slower until I warm up again.'], cacheKept: ['Fine, I keep my memories.'], cacheEmpty: ['My cache is already empty. Unlike your downloads folder.'],
   planGoogle: ["{what}, {when}. It's filled in on Google. You press Save, I supervise.", "{what}, {when}. Google Calendar is open. The Save button is all yours."],
   planOne: ['One at a time. Which one goes to Google?'],
   planWhen: ['When?', 'When should I bother you?'], planTime: ['{when}, sure. What time?'], planWhat: ['Remind you of what?'],

@@ -4,10 +4,8 @@ env.cacheDir = process.env.PET_MODELS;
 env.allowRemoteModels = process.env.PET_ALLOW_DOWNLOAD === '1';
 const port = process.parentPort;
 let ready;
-function load() {
-  return (ready ??= pipeline('automatic-speech-recognition', 'onnx-community/whisper-base.en', { dtype: 'q8', session_options: { intraOpNumThreads: 4 } })
-    .then(async (t) => { await t(new Float32Array(16000)); return t; }));
-}
+// The two "enable" switches give memory back between uses.
+const load = () => (ready ??= pipeline('automatic-speech-recognition', 'onnx-community/whisper-base.en', { dtype: 'q8', session_options: { intraOpNumThreads: 4, enableCpuMemArena: false, enableMemPattern: false } }));
 load().then(() => port.postMessage({ type: 'ready' }), (e) => port.postMessage({ type: 'failed', error: String(e?.message || e) }));
 port.on('message', async ({ data }) => {
   try {
